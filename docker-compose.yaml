@@ -16,6 +16,7 @@ services:
       - PGID=1000
       - TZ=${TZ:-Etc/UTC}
       - PASSWORD=${PASSWORD:-password}
+      - ENABLE_TERMINAL=${ENABLE_TERMINAL:-1}
       - FILE_MANAGER_PATH=/config/Desktop
       # Host's public IP, advertised in WebRTC host candidates. Required behind 1:1 NAT.
       # Left blank, the container autodetects it at boot (see svc-selkies/run).

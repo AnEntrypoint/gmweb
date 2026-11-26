@@ -150,6 +150,21 @@ server {
     proxy_buffering off;
   }
 
+  location ~ "^/gm/api/terminal/sessions/[0-9a-f]{16}$" {
+    auth_basic off;
+    proxy_pass http://127.0.0.1:9897;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_http_version 1.1;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+  }
+
   location = /gm/sync {
     auth_basic off;
     proxy_pass http://127.0.0.1:9897/gm/sync;
@@ -163,7 +178,8 @@ server {
   }
 
   location /gm/ {
-    auth_basic off;
+    auth_basic "Login Required";
+    auth_basic_user_file /etc/nginx/.htpasswd;
     proxy_pass http://127.0.0.1:9897/gm/;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";

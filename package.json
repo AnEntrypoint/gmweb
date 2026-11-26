@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node startup/check-startup-sources.mjs && node startup/check-runtime-install.mjs && node startup/check-container-startup-path.mjs && node scripts/check-rollout-docs.mjs && node startup/check-post-restart.mjs --offline && node scripts/check-gm-upstream-drift.mjs && node startup/validate-rollout-report.mjs && node startup/check-live-probe-fixtures.mjs && node startup/check-simulated-startup.mjs",
+    "check": "node startup/check-startup-sources.mjs && node startup/check-runtime-install.mjs && node startup/check-container-startup-path.mjs && node startup/check-agentgui-terminal.mjs && node scripts/check-rollout-docs.mjs && node startup/check-post-restart.mjs --offline && node scripts/check-gm-upstream-drift.mjs && node startup/validate-rollout-report.mjs && node startup/check-live-probe-fixtures.mjs && node startup/check-simulated-startup.mjs",
     "test": "npm run check",
+    "check:agentgui-terminal": "node startup/check-agentgui-terminal.mjs",
+    "check:agentgui-terminal:live": "node startup/check-agentgui-terminal.mjs --live",
     "check:post-restart": "node startup/check-post-restart.mjs --offline",
     "check:post-restart:live": "node startup/check-post-restart.mjs --live",
     "check:gm-drift": "node scripts/check-gm-upstream-drift.mjs",

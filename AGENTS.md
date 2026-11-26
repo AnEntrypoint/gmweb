@@ -1,6 +1,8 @@
 # Operational facts
 
-- Native browser WebSocket handshakes cannot supply the site HTTP Basic credentials. The `/sync` and `/gm/sync` Nginx locations therefore disable Basic auth while preserving their AgentGUI upstream and upgrade routing.
+- Native browser WebSocket handshakes cannot supply the site HTTP Basic credentials. The `/sync`, `/gm/sync` and `/gm/api/terminal/sessions/<id>` Nginx locations therefore disable Basic auth while preserving their AgentGUI upstream and upgrade routing; the terminal socket is still gated by agentgui's own `?token=` check against PASSWORD.
+- Terminals are on whenever PASSWORD is set. `startup/services/agentgui.js` pins `ENABLE_TERMINAL=1` in the child env and inherits PASSWORD from the supervisor env, and it warns when PASSWORD is unset. agentgui answers `/gm/api/terminal/*` with 403 when terminals are off, and with 404 on a build that predates terminals, so an authenticated 200 on `/gm/api/terminal/sessions` proves the terminal build is running.
+- The terminal socket needs its own Nginx location, `location ~ "^/gm/api/terminal/sessions/[0-9a-f]{16}$"`, in each server block of `docker/nginx-sites-enabled-default` and in the `docker/nginx-setup.sh` fallback. Without it the Basic challenge answers the browser WebSocket and the terminal never connects. `npm run check:agentgui-terminal:live` verifies it on a running host.
 - The Compose service references `gmweb-h1@file`; deployment must provide that Traefik transport through its file provider.
 - Only `99-gmweb-startup.sh` is executable in `/custom-cont-init.d`; it invokes the non-executable helper scripts so s6 does not start them independently.
 - Selkies serves one transport at a time and the client follows the server's mode, so `SELKIES_MODE` must name a transport the network can actually carry.

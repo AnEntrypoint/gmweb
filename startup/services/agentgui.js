@@ -146,7 +146,7 @@ async function startAgentGuiProcess(env) {
   const augmentedPath = env.PATH ? `${extraPaths}:${env.PATH}` : extraPaths;
 
   const ps = spawnAgentGui(npxBin, ['-y', AGENTGUI_PACKAGE], {
-    env: { ...env, PATH: augmentedPath, HOME: '/config', PORT: String(PORT), BASE_URL: '/gm', HOT_RELOAD: 'false', NODE_ENV: 'production', STARTUP_CWD: '/config' },
+    env: { ...env, PATH: augmentedPath, HOME: '/config', PORT: String(PORT), BASE_URL: '/gm', HOT_RELOAD: 'false', NODE_ENV: 'production', STARTUP_CWD: '/config', ENABLE_TERMINAL: '1' },
     cwd: '/config',
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true
@@ -166,6 +166,7 @@ export default {
 
   async start(env) {
     log(`Starting agentgui with npx -y ${AGENTGUI_PACKAGE}...`);
+    if (!env.PASSWORD) log('WARNING: PASSWORD is unset, so agentgui terminals are refused (403)');
     lastRestartTime = Date.now();
     try {
       const occupyingPids = getPortPids(PORT);

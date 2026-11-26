@@ -447,6 +447,10 @@ curl -u abc:password -X POST http://localhost/gm/api/conversations \
 
 ```
 
+### Terminal Access on /gm/
+
+gmweb enables agentgui's terminals; nothing is set by hand on a host. `startup/services/agentgui.js` starts agentgui with the supervisor environment (so PASSWORD reaches it) plus `ENABLE_TERMINAL=1`. nginx serves the terminal REST routes under `/gm/api/terminal/` behind Basic auth, and the terminal WebSocket `/gm/api/terminal/sessions/<id>` without nginx Basic auth, because a browser WebSocket cannot send it; agentgui checks `?token=` against PASSWORD on that socket. The location is codified in both server blocks of `docker/nginx-sites-enabled-default` and in the `docker/nginx-setup.sh` fallback. Verify offline with `npm run check:agentgui-terminal` and on a running host with `npm run check:agentgui-terminal:live`, which needs PASSWORD in the environment and prints status codes only.
+
 ### Hot-Reload Disable Issue (Fixed)
 
 **Problem:** AgentGUI frontend was injecting hot-reload WebSocket code even though `HOT_RELOAD=false` was set.

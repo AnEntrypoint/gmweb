@@ -16,6 +16,7 @@ services:
       - PGID=1000
       - TZ=${TZ:-Etc/UTC}
       - PASSWORD=${PASSWORD:-password}
+      - ENABLE_TERMINAL=${ENABLE_TERMINAL:-1}
       - FILE_MANAGER_PATH=/config/Desktop
       - GMWEB_HEADLESS=1
     volumes:
