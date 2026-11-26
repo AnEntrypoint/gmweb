@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Bounded, offline local container-startup simulation. It copies the exact
-// changed startup/docker files into a temporary tree, uses argv-only mock
-// binaries, imports the real service definitions, and never starts a daemon.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, chmodSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { tmpdir } from 'os';
@@ -35,12 +32,11 @@ try {
   const argvLog = join(logs, 'mock-argv.log');
   for (const dir of [fetched, runtime, home, mock, logs, join(runtime, 'services'), join(runtime, 'lib')]) mkdirSync(dir, { recursive: true });
 
-  // Exact startup fetch/copy equivalents from docker/rest-of-startup.sh.
   const files = [
     'startup/index.js', 'startup/config.json', 'startup/start.sh', 'startup/package.json',
     'startup/services/agentgui.js', 'startup/services/gm-install.js',
     'startup/lib/dependency-sort.js', 'startup/lib/supervisor.js',
-    'startup/lib/supervisor-logger.js', 'docker/install-gm.sh',
+    'startup/lib/supervisor-logger.js', 'startup/lib/gm-installer.mjs', 'docker/install-gm.sh',
     'docker/background-installs.sh', 'docker/custom_startup.sh', 'docker/rest-of-startup.sh',
   ];
   for (const rel of files) copy(rel, join(fetched, rel));
@@ -50,7 +46,6 @@ try {
   ok('simulation copied exact startup files', files.every((f) => existsSync(join(fetched, f))));
   ok('simulation deployed startup tree', ['index.js', 'config.json', 'start.sh', 'services/agentgui.js', 'services/gm-install.js', 'install-gm.sh'].every((f) => existsSync(join(runtime, f))));
 
-  // Mock network/binaries with argv logging. No shell interpolation of args.
   mockBin(join(mock, 'curl'), 'if [ "$1" = "-o" ]; then exit 0; fi; printf "mock-manifest\\n"; exit 0');
   mockBin(join(mock, 'git'), 'printf "mock-git\\n"; exit 0');
   mockBin(join(mock, 'npx'), `if [ "$1" = "-y" ] && [ "$2" = "${GITHUB_SPEC}" ]; then exit 0; fi; exit 2`);
@@ -74,8 +69,6 @@ try {
   ok('simulation env skips registration and caps probe timeout', env.GMNEW_SKIP_REGISTER === '1' && Number(env.GMWEB_PROBE_TIMEOUT_MS) <= 2000);
   ok('simulation mock PATH precedes system PATH', env.PATH.startsWith(mock));
 
-  // Supervisor-first sequencing: dependencysort group contains gm-install/agentgui
-  // in group 0 and supervisor start is modeled before detached installer resolution.
   const orderingPath = join(runtime, 'simulate-order.mjs');
   writeFileSync(orderingPath, `import { topologicalSort, groupByDependency } from './lib/dependency-sort.js';\nimport gmInstall from './services/gm-install.js';\nimport agentgui from './services/agentgui.js';\nconst services = new Map([['gm-install',gmInstall],['agentgui',agentgui]]);\nconst sorted = topologicalSort(services);\nconst groups = groupByDependency(sorted);\nconsole.log('SUPERVISOR_READY before detached install resolution');\nconsole.log('GROUPS ' + JSON.stringify(groups.map(g=>g.map(s=>s.name))));\nconst gm = await import('./services/gm-install.js');\nawait gm.default.start(process.env);\nconsole.log('GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 detached=true');\nconsole.log('GM_DRY_RUN_COMMAND ' + JSON.stringify(gm.resolveInstallerCommand(process.env).command) + ' detached=' + gm.resolveInstallerCommand(process.env).detached);\nconsole.log('AGENTGUI_SPEC ' + (await import('./services/agentgui.js')).default.name);\n`);
   const orderRun = spawnSync(process.execPath, [orderingPath], { cwd: runtime, env, encoding: 'utf8', timeout: TIMEOUT_MS });
@@ -88,7 +81,6 @@ console.log('GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 detached=true'
 console.log('GM_DRY_RUN_COMMAND "sh" detached=true');
   ok('AgentGUI service definition loaded from temp tree', /AGENTGUI_SPEC agentgui/.test(orderOut));
 
-  // Exercise the real AgentGUI spawn construction with an in-process test hook.
   const agentProbe = join(runtime, 'simulate-agentgui.mjs');
   writeFileSync(agentProbe, `const mod = await import('./services/agentgui.js');\nlet seen = null;\nmod.__setAgentGuiSpawnForTest((bin,args,opts)=>{seen={bin,args,detached:opts.detached};return {pid:424242,stdout:{on(){return this}},stderr:{on(){return this}},unref(){},on(){return this}}});\nconst handle = await mod.default.start({...process.env,NODE_BIN_DIR:process.env.NODE_BIN_DIR});\nconsole.log('AGENTGUI_SPAWN '+JSON.stringify(seen));\nawait handle.cleanup();\nmod.__setAgentGuiSpawnForTest(undefined);\n`);
   const agentRun = spawnSync(process.execPath, [agentProbe], { cwd: runtime, env, encoding: 'utf8', timeout: TIMEOUT_MS });
@@ -97,7 +89,6 @@ console.log('GM_DRY_RUN_COMMAND "sh" detached=true');
   ok('AgentGUI constructs npx -y github spec', /AGENTGUI_SPAWN \{"bin":"[^"]*npx","args":\["-y","github:AnEntrypoint\/agentgui#main"\],"detached":true\}/.test(agentOut), agentOut.match(/AGENTGUI_SPAWN.*/)?.[0] || 'no spawn');
   ok('AgentGUI smoke test suppresses setup/network commands', !/pm2 missing|Set gh credential|curl|git config/.test(agentOut));
 
-  // Verify the mocked npx receives only argv, never a shell string.
   const npxRun = spawnSync(join(mock, 'npx'), ['-y', GITHUB_SPEC], { cwd: runtime, env, encoding: 'utf8', timeout: 1000 });
   ok('mock npx accepts exact github argv', Number(npxRun.status) === 0, `exit=${npxRun.status}`);
   const argvText = existsSync(argvLog) ? readFileSync(argvLog, 'utf8') : '';

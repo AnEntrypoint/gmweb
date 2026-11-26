@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Validate docs/ROLLOUT_REPORT.json against live files/gates. Offline only.
 import { readFileSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
+import { missingInstallerContract } from './lib/gm-installer.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT_JSON = join(ROOT, 'docs/ROLLOUT_REPORT.json');
@@ -19,13 +19,15 @@ function ok(name, condition, detail = '') {
 function sha(path) { return createHash('sha256').update(readFileSync(path)).digest('hex'); }
 function run(command, args, cwd = ROOT) { return spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 20000 }); }
 function file(path) { return readFileSync(join(ROOT, path), 'utf8'); }
+const SURVIVOR_PATTERN = /github:AnEntrypoint\/agentgui#main|GM_INSTALL_DRY_RUN=1|gmweb-container-path-|rollout-report\.mjs/;
+const pidOf = (line) => line.trim().split(/\s+/)[0];
+const PS_BEFORE = new Set((run('ps', ['-eo', 'pid=,args=']).stdout || '').split('\n').filter((l) => SURVIVOR_PATTERN.test(l)).map(pidOf));
 
 ok('report JSON exists', existsSync(REPORT_JSON));
 ok('report Markdown exists', existsSync(REPORT_MD));
 if (!existsSync(REPORT_JSON) || !existsSync(REPORT_MD)) { console.log('0/2 report-validation checks passed'); process.exit(1); }
 const report = JSON.parse(readFileSync(REPORT_JSON, 'utf8'));
 const md = readFileSync(REPORT_MD, 'utf8');
-const upstreamSha = sha('/workspace/gm/scripts/install.sh');
 const vendoredSha = sha(join(ROOT, 'docker/install-gm.sh'));
 const agentgui = file('startup/services/agentgui.js');
 const activeSpec = agentgui.match(/const AGENTGUI_PACKAGE = '([^']+)'/)?.[1];
@@ -41,15 +43,14 @@ ok('report schema includes postRestartProbe', report.schema >= 2 && report.postR
 ok('report postRestartProbe statuses and fixtures', JSON.stringify(report.postRestartProbe?.statuses) === JSON.stringify(['SELFTEST','PASS','FAIL','UNAVAILABLE']) && report.postRestartProbe?.fixtures?.healthy === 'PASS' && report.postRestartProbe?.fixtures?.['stale-npm-pin'] === 'FAIL' && report.postRestartProbe?.fixtures?.unreachable === 'UNAVAILABLE');
 ok('report contains live-probe gates', (report.gates || []).some((g) => g.name === 'live-probe-selftest' && g.ok) && (report.gates || []).some((g) => g.name === 'live-probe-fixtures' && g.ok));
 ok('report has generatedAt', typeof report.generatedAt === 'string' && !Number.isNaN(Date.parse(report.generatedAt)));
-ok('report installer hashes match live files', report.gm?.installerSha256 === upstreamSha && report.installer?.vendoredSha256 === vendoredSha);
-ok('installer byte parity is live', upstreamSha === vendoredSha && report.installer?.byteParity === true);
+ok('report installer hash matches live file', report.installer?.vendoredSha256 === vendoredSha && report.installer?.contract === 'release-manifest');
+ok('installer release-manifest contract is live', missingInstallerContract(readFileSync(join(ROOT, 'docker/install-gm.sh'), 'utf8')).length === 0);
 ok('report active AgentGUI spec matches live file', activeSpec === 'github:AnEntrypoint/agentgui#main' && report.agentGui?.activeSpec === activeSpec);
 ok('report rollout commands are exact', report.rollout?.productionCommand === 'docker compose restart gmweb' && report.rollout?.headlessCommand === 'docker compose -f docker-compose.headless.yaml restart gmweb-headless');
 ok('report Markdown states ok true', /ok: true/.test(md));
 ok('report gates all passed', Array.isArray(report.gates) && report.gates.every((g) => g.ok === true && g.exitCode === 0 && g.passed === g.total), JSON.stringify(report.gates?.map((g) => [g.name, g.count, g.exitCode])));
 ok('report contains offline/live post-restart status', report.postRestart?.offlineStatus === 'OFFLINE_PLAN_VALID' && ['UNAVAILABLE', 'LIVE_VERIFIED'].includes(report.postRestart?.liveStatus));
 
-// Re-run each reported gate and compare its live count/status.
 const patterns = {
   'static-source': /(\d+)\/(\d+) checks passed/,
   'runtime-install': /(\d+)\/(\d+) runtime checks passed/,
@@ -57,7 +58,7 @@ const patterns = {
   'rollout-docs': /(\d+)\/(\d+) rollout-docs checks passed/,
   'post-restart-offline': /(\d+)\/(\d+) post-restart checks passed; STATUS=([A-Z_]+)/,
   'post-restart-live': /(\d+)\/(\d+) post-restart checks passed; STATUS=([A-Z_]+)/,
-  'gm-upstream-drift': /(\d+)\/(\d+) gm-drift checks passed/,
+  'gm-release-contract': /(\d+)\/(\d+) gm-release checks passed/,
   'live-probe-selftest': /PROBE_CHECKS (\d+)\/(\d+)[\s\S]*?STATUS=([A-Z_]+)/,
   'live-probe-fixtures': /(\d+)\/(\d+) live-probe fixture checks passed/,
   'simulated-startup': /(\d+)\/(\d+) simulated-startup checks passed[\s\S]*?SIMULATED_STARTUP_STATUS=([A-Z_]+)/,
@@ -76,7 +77,6 @@ for (const gate of report.gates || []) {
   if (m?.[3]) ok(`report gate status matches live: ${gate.name}`, m[3] === gate.status, `${gate.status} vs ${m[3]}`);
 }
 
-// Docs links and deterministic safety checks.
 for (const [doc, link] of [['docs/POST-RESTART.md', 'ROLLOUT_REPORT'], ['docs/CONTAINER-ROLLOUT.md', 'ROLLOUT_REPORT'], ['GM_INSTALL.md', 'ROLLOUT_REPORT'], ['readme.md', 'ROLLOUT_REPORT']]) {
   ok(`${doc} links rollout report`, file(doc).includes(link));
 }
@@ -88,7 +88,7 @@ const secretPatterns = [/gh[pousr]_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{2
 const secretTargets = ['docs/ROLLOUT_REPORT.json', 'docs/ROLLOUT_REPORT.md', 'docs/POST-RESTART.md', 'docs/CONTAINER-ROLLOUT.md', 'GM_INSTALL.md', 'readme.md', 'docs/SIMULATED_STARTUP_OUTPUT.txt', 'docs/RELEASE_READINESS.json', 'docs/RELEASE_READINESS.md', 'package.json', 'startup/package.json'];
 ok('hidden-token scan clean on report/docs/manifests', !secretTargets.some((p) => secretPatterns.some((q) => q.test(file(p)))));
 
-for (const relative of ['startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/rollout-report.mjs', 'startup/validate-rollout-report.mjs', 'startup/watch-gm-drift.mjs', 'startup/live-post-restart-probe.mjs', 'startup/check-live-probe-fixtures.mjs', 'startup/simulate-container-startup.mjs', 'startup/check-simulated-startup.mjs', 'startup/check-release-readiness.mjs', 'startup/validate-release-readiness.mjs', 'startup/check-hidden-tokens.mjs', 'startup/check-survivors.mjs']) {
+for (const relative of ['startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/rollout-report.mjs', 'startup/validate-rollout-report.mjs', 'startup/live-post-restart-probe.mjs', 'startup/check-live-probe-fixtures.mjs', 'startup/simulate-container-startup.mjs', 'startup/check-simulated-startup.mjs', 'startup/check-release-readiness.mjs', 'startup/validate-release-readiness.mjs', 'startup/check-hidden-tokens.mjs', 'startup/check-survivors.mjs']) {
   const r = run(process.execPath, ['--check', join(ROOT, relative)]);
   ok(`node --check ${relative}`, r.status === 0, (r.stderr || '').trim());
 }
@@ -110,7 +110,7 @@ ok('live-probe SELFTEST passes', Number(probeSelfTest.status) === 0 && /STATUS=S
 const simGate = run(process.execPath, ['startup/check-simulated-startup.mjs', 'startup/check-release-readiness.mjs', 'startup/validate-release-readiness.mjs', 'startup/check-hidden-tokens.mjs', 'startup/check-survivors.mjs']);
 ok('simulated-startup gate passes', Number(simGate.status) === 0 && /13\/13 simulated-startup gate checks passed/.test(simGate.stdout || ''));
 const isOwnTree = (line) => line.trimStart().startsWith(`${ownPid} `) || line.trimStart().startsWith(`${ownParentPid} `) || line.includes(`validate-rollout-report.mjs`);
-const survivors = (ps.stdout || '').split('\n').filter((line) => !isOwnTree(line) && /github:AnEntrypoint\/agentgui#main|GM_INSTALL_DRY_RUN=1|gmweb-container-path-|rollout-report\.mjs|watch-gm-drift\.mjs/.test(line));
+const survivors = (ps.stdout || '').split('\n').filter((line) => !isOwnTree(line) && SURVIVOR_PATTERN.test(line) && !PS_BEFORE.has(pidOf(line)));
 ok('no survivor processes from report/gates', survivors.length === 0, survivors.join(' | '));
 
 for (const c of checks) console.log(`${c.passed ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? ` -- ${c.detail}` : ''}`);

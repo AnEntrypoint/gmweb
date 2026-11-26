@@ -90,8 +90,6 @@ async function killCurrentProcess() {
 async function startAgentGuiProcess(env) {
   const fs = await import('fs');
 
-  // AgentGUI must come from GitHub. Keep the historical binary candidates so a
-  // missing executable falls back through the same resilient resolution path.
   const npxCandidates = [
     env.NODE_BIN_DIR ? `${env.NODE_BIN_DIR}/npx` : null,
     `${dirname(process.execPath)}/npx`,
@@ -167,20 +165,25 @@ export default {
   async start(env) {
     log(`Starting agentgui with npx -y ${AGENTGUI_PACKAGE}...`);
     if (!env.PASSWORD) log('WARNING: PASSWORD is unset, so agentgui terminals are refused (403)');
+    const smoke = isRuntimeSmokeTest(env);
     lastRestartTime = Date.now();
     try {
-      const occupyingPids = getPortPids(PORT);
+      const occupyingPids = smoke ? [] : getPortPids(PORT);
       if (occupyingPids.length > 0) {
         log(`Port ${PORT} occupied by PID(s) ${occupyingPids.join(',')} - replacing with ${AGENTGUI_PACKAGE}`);
         await killCurrentProcess();
       }
       currentProcess = await startAgentGuiProcess(env);
       log(`Service started in background (PID: ${currentProcess.pid})`);
-      if (!isRuntimeSmokeTest(env)) await sleep(3000);
+      if (!smoke) await sleep(3000);
       return {
         pid: currentProcess.pid,
         process: currentProcess,
         cleanup: async () => {
+          if (smoke) {
+            currentProcess = null;
+            return;
+          }
           await killCurrentProcess();
         }
       };

@@ -1,15 +1,13 @@
 # gmweb rollout report
 
-Generated: 2026-11-11T12:12:43.928Z
+Generated: 2026-11-26T14:45:28.926Z
 ok: true
 
 ## State
 
-- gmweb HEAD: `6b646abcd39acc89b0bc38958abdb61a8ef96020` (dirty worktree)
-- gm HEAD: `f6a655ded929762414377b686dc07df2312f37bf`
-- gm installer SHA256: `18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e`
-- gmweb vendored installer SHA256: `18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e`
-- byte parity: true
+- gmweb HEAD: `b27fcfe75be9e4a79194f91b3df2bad3a7e0a10d` (dirty worktree)
+- gmweb vendored installer SHA256: `b965f69740e4c92a6c22370fbe905e0deaec223f56ecceb68cf1b1e3ad248af8`
+- installer contract release-manifest; missing markers: `0`
 - active AgentGUI spec: `github:AnEntrypoint/agentgui#main`
 - offline post-restart: OFFLINE_PLAN_VALID
 - live post-restart: UNAVAILABLE
@@ -21,13 +19,13 @@ ok: true
 
 ## Gate counts
 
-- static-source: 82/82, exit=0, status=PASS
-- runtime-install: 38/38, exit=0, status=PASS
+- static-source: 63/63, exit=0, status=PASS
+- runtime-install: 37/37, exit=0, status=PASS
 - container-startup-path: 65/65, exit=0, status=PASS
-- rollout-docs: 27/27, exit=0, status=PASS
+- rollout-docs: 28/28, exit=0, status=PASS
 - post-restart-offline: 22/22, exit=0, status=OFFLINE_PLAN_VALID
 - post-restart-live: 22/22, exit=0, status=UNAVAILABLE
-- gm-upstream-drift: 9/9, exit=0, status=PASS
+- gm-release-contract: 9/9, exit=0, status=PASS
 - live-probe-selftest: 4/4, exit=0, status=SELFTEST
 - live-probe-fixtures: 16/16, exit=0, status=PASS
 - simulated-startup: 19/19, exit=0, status=PASS
@@ -38,6 +36,6 @@ ok: true
 - Production: `docker compose restart gmweb`
 - Headless: `docker compose -f docker-compose.headless.yaml restart gmweb-headless`
 - Rollback: Revert changed files on main (or deployment STARTUP_REF), then repeat the same container restart.
-- Drift action (manual only): `cp /workspace/gm/scripts/install.sh /workspace/gmweb/docker/install-gm.sh`
+- Drift action (manual only): `undefined`
 
 This report is offline and non-destructive. See `docs/POST-RESTART.md` and `docs/CONTAINER-ROLLOUT.md`.

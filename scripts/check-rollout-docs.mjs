@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Tiny deterministic validator for docs/CONTAINER-ROLLOUT.md.
 import { existsSync, readFileSync } from 'fs';
-import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { missingInstallerContract } from '../startup/lib/gm-installer.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const checks = [];
@@ -30,11 +29,9 @@ ok('docs gives headless restart command', doc.includes('docker compose -f docker
 ok('docs gives post-restart active-spec grep', doc.includes('grep -n "github:AnEntrypoint/agentgui#main" /opt/gmweb-startup/services/agentgui.js'));
 ok('docs gives log verification commands', doc.includes('/config/logs/rest-of-startup.log') && doc.includes('/config/logs/gm-install.log'));
 ok('docs gives rollback note', /## Rollback/.test(doc) && /restart/.test(doc));
-const parityCommand = 'sha256sum docker/install-gm.sh /workspace/gm/scripts/install.sh';
-ok('docs states sha parity command', doc.includes(parityCommand));
-const local = createHash('sha256').update(readFileSync(join(ROOT, 'docker/install-gm.sh'))).digest('hex');
-const canonical = createHash('sha256').update(readFileSync('/workspace/gm/scripts/install.sh')).digest('hex');
-ok('stated sha parity command resolves to equal hashes', local === canonical, `${local} vs ${canonical}`);
+ok('docs states the release-contract gate command', doc.includes('node scripts/check-gm-release-contract.mjs'));
+ok('docs states the release manifest installer contract', doc.includes('release manifest') && doc.includes('gm install'));
+ok('vendored installer carries the release-manifest contract', missingInstallerContract(readFileSync(join(ROOT, 'docker/install-gm.sh'), 'utf8')).length === 0);
 ok('docs includes container-path gate command', doc.includes('node startup/check-container-startup-path.mjs'));
 ok('docs includes this docs gate command', doc.includes('node scripts/check-rollout-docs.mjs'));
 for (const c of checks) console.log(`${c.passed ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? ` -- ${c.detail}` : ''}`);

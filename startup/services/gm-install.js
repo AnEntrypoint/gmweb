@@ -2,12 +2,12 @@ import { spawn } from 'child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { MANIFEST_URL, RELEASE_BASE } from '../lib/gm-installer.mjs';
 
 const NAME = 'gm-install';
 const HOME_DIR = '/config';
 const LOG_DIR = join(HOME_DIR, 'logs');
 const LOG_FILE = join(LOG_DIR, 'gm-install.log');
-const INSTALLER_URL = 'https://raw.githubusercontent.com/AnEntrypoint/gm/main/scripts/install.sh';
 const INSTALLER_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', 'install-gm.sh');
 const GM_EXE = join(HOME_DIR, '.gmnew', 'current', 'gm');
 const STATE_FILE = join(HOME_DIR, '.gmnew', 'current', '.gmnew-update.json');
@@ -36,18 +36,11 @@ export function resolveInstallerCommand(env = process.env) {
     ? `--mcp-config ${JSON.stringify(env.GMWEB_GM_MCP_CONFIG)}`
     : '';
   const args = ['-c',
-    `set +e; ` +
-    `installer="$1"; url="$2"; installer_args="$3"; ` +
-    `if [ -f "$installer" ]; then ` +
-    `  if sh "$installer" $installer_args >> "$4" 2>&1; then exit 0; fi; ` +
-    `  printf '[gm-install] vendored installer failed; retrying canonical installer\\n' >> "$4"; ` +
-    `fi; ` +
-    `curl --retry 3 --retry-delay 1 --retry-all-errors -fsSL "$url" | sh -s -- $installer_args >> "$4" 2>&1`,
-    'gm-install',
+    'set +e; sh "$1" $3 >> "$2" 2>&1',
+    NAME,
     INSTALLER_PATH,
-    INSTALLER_URL,
-    installerArgs,
     LOG_FILE,
+    installerArgs,
   ];
   return {
     command: 'sh',
@@ -58,7 +51,7 @@ export function resolveInstallerCommand(env = process.env) {
     env: {
       ...env,
       HOME: HOME_DIR,
-      GMNEW_RELEASE_BASE: env.GMNEW_RELEASE_BASE || 'https://github.com/AnEntrypoint/gm/releases/download/latest',
+      GMNEW_RELEASE_BASE: env.GMNEW_RELEASE_BASE || RELEASE_BASE,
       GMNEW_SKIP_REGISTER: env.GMNEW_SKIP_REGISTER || '',
       GMNEW_AUTO_UPDATE: env.GMNEW_AUTO_UPDATE === undefined ? '' : String(env.GMNEW_AUTO_UPDATE),
     },
@@ -68,8 +61,8 @@ export function resolveInstallerCommand(env = process.env) {
 export const GM_INSTALL_RUNTIME = {
   NAME,
   LOG_FILE,
-  INSTALLER_URL,
   INSTALLER_PATH,
+  MANIFEST_URL,
   GM_EXE,
   STATE_FILE,
   RETRY_SECONDS,
@@ -110,7 +103,7 @@ export default {
   dependencies: [],
 
   async start(env) {
-    log(`AUTO GM INSTALL source=${INSTALLER_URL} target=${GM_EXE} update=${env.GMNEW_AUTO_UPDATE || 'default'}`);
+    log(`AUTO GM INSTALL source=${MANIFEST_URL} target=${GM_EXE} update=${env.GMNEW_AUTO_UPDATE || 'default'}`);
     if (env.GM_INSTALL_DRY_RUN === '1') startInstaller(env);
     else if (!isHealthy()) startInstaller(env);
     else log('Existing gm installation is healthy; native auto-update remains active');

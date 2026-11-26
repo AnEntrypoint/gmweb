@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Bounded post-restart verification plan. --offline (default) validates the
-// exact commands/expected outputs without touching a container. --live is an
-// opt-in read-only probe; UNAVAILABLE is a clean, explicit result.
 import { existsSync, readFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
@@ -39,7 +36,6 @@ const agentgui = file('startup/services/agentgui.js');
 const installer = file('docker/install-gm.sh');
 const rest = file('docker/rest-of-startup.sh');
 
-// Offline command plan and expected-output validation.
 ok('mode is offline by default unless --live is explicit', MODE === 'offline' || MODE_ARG === '--live');
 ok('post-restart doc has exact rollout command', post.includes('docker compose restart gmweb'));
 ok('post-restart doc has headless rollout command', post.includes('docker compose -f docker-compose.headless.yaml restart gmweb-headless'));
@@ -50,8 +46,8 @@ ok('offline plan has npm-pin deny grep', post.includes('agentgui@1.0.1126') && p
 ok('offline plan has STARTUP_REF/log checks', post.includes('STARTUP_REF') && post.includes('/config/logs/rest-of-startup.log') && rest.includes('STARTUP_REF="${STARTUP_REF:-main}"'));
 ok('offline plan has supervisor health/log paths', post.includes('/config/logs/supervisor.log') && post.includes('/config/logs/gm-install.log'));
 ok('offline plan has live AgentGUI health endpoint', post.includes('/gm/api/agents'));
-ok('offline plan has sha parity command', post.includes('sha256sum docker/install-gm.sh /workspace/gm/scripts/install.sh'));
-ok('installer parity command targets real canonical file', existsSync('/workspace/gm/scripts/install.sh'));
+ok('offline plan has release-contract command', post.includes('node scripts/check-gm-release-contract.mjs'));
+ok('release-contract gate exists', existsSync(join(ROOT, 'scripts/check-gm-release-contract.mjs')));
 ok('installer contains canonical manifest/sha/version markers', installer.includes('manifest.json') && installer.includes('sha256sum') && installer.includes('"version":"%s"'));
 ok('rollout doc links POST-RESTART', rollout.includes('docs/POST-RESTART.md') || rollout.includes('POST-RESTART.md'));
 ok('GM_INSTALL links POST-RESTART', gmInstall.includes('POST-RESTART.md'));
@@ -66,7 +62,6 @@ if (MODE === 'offline') {
   ok('offline mode performs no HTTP/log/container probes', true, 'static command validation only');
   report('OFFLINE_PLAN_VALID');
 } else {
-  // Live mode: read-only local probes with a short abort. No restart or start.
   const endpoints = [`${BASE_URL}/gm/api/agents`, `${BASE_URL}:${PORT}/gm/api/agents`]
     .filter((url, index, all) => all.indexOf(url) === index);
   const evidence = [];

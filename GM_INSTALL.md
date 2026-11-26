@@ -4,19 +4,15 @@ gmweb follows the current [`AnEntrypoint/gm`](https://github.com/AnEntrypoint/gm
 
 ## gm: canonical installer
 
-The canonical one-shot POSIX command is:
+The canonical contract is the `AnEntrypoint/gm` release manifest, `https://github.com/AnEntrypoint/gm/releases/download/latest/manifest.json`. The installer fetches that manifest, verifies the platform archive's sha256 and size, stages the archive, swaps it in under `~/.gmnew/current`, and runs the native `gm install`. The old `scripts/install.sh` is no longer on `AnEntrypoint/gm` main (removed in `71704c9`), so the one-line `curl ... | sh` form no longer resolves.
+
+To pass a playwriter/MCP config path to the native install:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AnEntrypoint/gm/main/scripts/install.sh | sh
+gm install --mcp-config <path>
 ```
 
-To pass a playwriter/MCP config path:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/AnEntrypoint/gm/main/scripts/install.sh | sh -s -- --mcp-config <path>
-```
-
-gmweb's supervisor service `startup/services/gm-install.js` starts this install (or the exact vendored copy at `docker/install-gm.sh`) detached, after supervisor startup has already proceeded. It logs to `/config/logs/gm-install.log`, reports health on `~/.gmnew/current/gm` plus `.gmnew-update.json`, and retries via the normal supervisor health loop when an install fails. A slow GitHub download therefore never blocks nginx, the supervisor, or any other service.
+gmweb's supervisor service `startup/services/gm-install.js` runs the vendored implementation of that contract, `docker/install-gm.sh`, detached, after supervisor startup has already proceeded. It logs to `/config/logs/gm-install.log`, reports health on `~/.gmnew/current/gm` plus `.gmnew-update.json`, and retries via the normal supervisor health loop when an install fails. A slow GitHub download therefore never blocks nginx, the supervisor, or any other service.
 
 The installer:
 
@@ -68,7 +64,7 @@ node startup/check-runtime-install.mjs
 
 - It imports the real `startup/services/agentgui.js`, intercepts the single spawn through `__setAgentGuiSpawnForTest`, calls `start()` with `GMWEB_AGENTGUI_SMOKE_TEST=1`, and asserts the constructed command is `npx -y github:AnEntrypoint/agentgui#main`. No `npx`, `bunx`, npm install, git config change, or `gh` credential setup runs in smoke mode.
 - It asserts no forbidden active spec (`agentgui@1.0.1126`, `agentgui@latest`, `bunx ... agentgui@`, or a bare npm spec) appears in the runtime command, then calls the real cleanup path and verifies the test port is free.
-- It exercises `GM_INSTALL_DRY_RUN=1` on the real `gm-install` service and `resolveInstallerCommand()`, proving the canonical URL, `--mcp-config`, `GMNEW_SKIP_REGISTER`, `GMNEW_AUTO_UPDATE`, detached/non-blocking semantics, log path, sha256/size/manifest behavior, and installer parity without spawning an installer.
+- It exercises `GM_INSTALL_DRY_RUN=1` on the real `gm-install` service and `resolveInstallerCommand()`, proving the release-manifest installer command, `--mcp-config`, `GMNEW_SKIP_REGISTER`, `GMNEW_AUTO_UPDATE`, detached/non-blocking semantics, log path, sha256/size/manifest behavior, and installer parity without spawning an installer.
 - It verifies no long-lived service or installer command survives with a bounded `ps` scan; the harness excludes only its own PID.
 
 It deliberately does **not** perform a real install into `~/.gmnew/current`, overwrite MCP registration, open port 9897, restart a container, contact the network, or publish/commit/push. There is no live release-manifest probe.
@@ -81,13 +77,13 @@ After this repository change is accepted, restart the container:
 docker compose restart gmweb
 ```
 
-At boot, `docker/rest-of-startup.sh` fetches `STARTUP_REF` (default `main`) into `/opt/gmweb-startup/`, including `startup/services/agentgui.js`, `startup/services/gm-install.js`, and `docker/install-gm.sh`. That fresh fetch is what makes the live supervisor use the GitHub AgentGUI spec and the canonical AUTO GM INSTALL path. A supervisor-only reload can keep cached modules and is not the recommended production step. Immediate post-restart checks, `UNAVAILABLE` live-probe semantics, and upstream-drift handling are in [`docs/POST-RESTART.md`](docs/POST-RESTART.md).
+At boot, `docker/rest-of-startup.sh` fetches `STARTUP_REF` (default `main`) into `/opt/gmweb-startup/`, including `startup/services/agentgui.js`, `startup/services/gm-install.js`, and `docker/install-gm.sh`. That fresh fetch is what makes the live supervisor use the GitHub AgentGUI spec and the canonical AUTO GM INSTALL path. A supervisor-only reload can keep cached modules and is not the recommended production step. Immediate post-restart checks, `UNAVAILABLE` live-probe semantics, and release-contract checks are in [`docs/POST-RESTART.md`](docs/POST-RESTART.md).
 
-## Installer parity rule
+## Installer contract rule
 
-`docker/install-gm.sh` is an exact copy of `/workspace/gm/scripts/install.sh`; the checks compare an explicit behavioral signature of all non-comment executable lines after dropping only the environment-overridable `RELEASE_BASE=` assignment. The signature covers OS/arch mapping, `--local`, `register()`, `swap_in`, `VERSIONS_DIR`, `current.next`, manifest URL, retry flags, target naming, sha256/size checks, `.gmnew-update.json`, `gm install --mcp-config`, and `GMNEW_SKIP_REGISTER`. `GM_SOURCE` can override the canonical source path used by the static checker. No executable statement may differ; comment-only provenance lines are ignored by the signature.
+`docker/install-gm.sh` implements the release-manifest contract. `startup/lib/gm-installer.mjs` lists the markers every installer must contain: the manifest URL, the version read from the start of the manifest, the sha256 and size gate, the staged swap, `gm install`, and `GMNEW_SKIP_REGISTER`. `node scripts/check-gm-release-contract.mjs` checks them offline. `node scripts/check-gm-release-contract.mjs --live` also fetches the live manifest, verifies the x64-linux archive's sha256 and size and the binaries it contains, and confirms the installer's version extraction matches the manifest. The live form is network-bound and is not part of `npm run check`.
 
-## Single deterministic rollout report
+
 
 Generate and validate one offline report before a production restart:
 
@@ -96,17 +92,7 @@ npm run report:rollout
 npm run validate:rollout-report
 ```
 
-Outputs: `docs/ROLLOUT_REPORT.json` and `docs/ROLLOUT_REPORT.md`. The report records gmweb/gm git state, installer sha256 parity, active AgentGUI spec, every gate count and exit code, offline/live post-restart status, exact rollout commands, rollback, and `ok: true` only when all reported gates pass. Apart from `generatedAt`, its content is deterministic from the current files and gate outputs.
-
-Bounded upstream watcher (10 minutes / 15s by default; `--once` for one deterministic check):
-
-```sh
-npm run watch:gm-drift
-node startup/check-gm-upstream-drift.mjs --watch --once
-node startup/watch-gm-drift.mjs --once
-```
-
-It runs the drift gate, regenerates the rollout report if `/workspace/gm/scripts/install.sh` changes, and prints the exact manual `cp /workspace/gm/scripts/install.sh docker/install-gm.sh` action on drift. It never copies/modifies gm or gmweb automatically.
+Outputs: `docs/ROLLOUT_REPORT.json` and `docs/ROLLOUT_REPORT.md`. The report records gmweb/gm git state, installer contract, active AgentGUI spec, every gate count and exit code, offline/live post-restart status, exact rollout commands, rollback, and `ok: true` only when all reported gates pass. Apart from `generatedAt`, its content is deterministic from the current files and gate outputs.
 
 ## Bounded live post-restart probe
 

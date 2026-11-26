@@ -64,13 +64,13 @@ grep -n "AUTO GM INSTALL source=" /config/logs/supervisor.log /config/logs/gm-in
 sha256sum /opt/gmweb-startup/install-gm.sh
 ```
 
-From the repository workspace, compare the canonical installer:
+From the repository, verify the installer against the live release manifest:
 
 ```sh
-sha256sum docker/install-gm.sh /workspace/gm/scripts/install.sh
+node scripts/check-gm-release-contract.mjs --live
 ```
 
-The two hashes must match. A live `npx` AgentGUI command should name `github:AnEntrypoint/agentgui#main`; `/config/logs/gm-install.log` should show the canonical source and non-blocking/dry-run-safe health behavior. No token or signed URL is required.
+Every check must pass. A live `npx` AgentGUI command should name `github:AnEntrypoint/agentgui#main`; `/config/logs/gm-install.log` should show the canonical source and non-blocking/dry-run-safe health behavior. No token or signed URL is required.
 
 ## Rollback
 
@@ -96,17 +96,7 @@ npm run report:rollout
 npm run validate:rollout-report
 ```
 
-Outputs: `docs/ROLLOUT_REPORT.json` and `docs/ROLLOUT_REPORT.md`. The report records gmweb/gm git state, installer sha256 parity, active AgentGUI spec, every gate count and exit code, offline/live post-restart status, exact rollout commands, rollback, and `ok: true` only when all reported gates pass. Apart from `generatedAt`, its content is deterministic from the current files and gate outputs.
-
-Bounded upstream watcher (10 minutes / 15s by default; `--once` for one deterministic check):
-
-```sh
-npm run watch:gm-drift
-node startup/check-gm-upstream-drift.mjs --watch --once
-node startup/watch-gm-drift.mjs --once
-```
-
-It runs the drift gate, regenerates the rollout report if `/workspace/gm/scripts/install.sh` changes, and prints the exact manual `cp /workspace/gm/scripts/install.sh docker/install-gm.sh` action on drift. It never copies/modifies gm or gmweb automatically.
+Outputs: `docs/ROLLOUT_REPORT.json` and `docs/ROLLOUT_REPORT.md`. The report records gmweb/gm git state, installer contract, active AgentGUI spec, every gate count and exit code, offline/live post-restart status, exact rollout commands, rollback, and `ok: true` only when all reported gates pass. Apart from `generatedAt`, its content is deterministic from the current files and gate outputs.
 
 ## Bounded live post-restart probe
 

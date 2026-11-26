@@ -122,7 +122,7 @@ trap 'rm -rf "$WORK" "$STAGE"' EXIT
 curl --retry 3 --retry-delay 1 --retry-all-errors -fsSL -o "$WORK/manifest.json" "$RELEASE_BASE/manifest.json" || die "cannot fetch $RELEASE_BASE/manifest.json"
 MANIFEST="$(tr -d ' \t\r\n' < "$WORK/manifest.json")"
 
-VERSION="$(printf '%s' "$MANIFEST" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')"
+VERSION="$(printf '%s' "$MANIFEST" | sed -n 's/^{"version":"\([^"]*\)".*/\1/p')"
 ASSET="$(printf '%s' "$MANIFEST" | sed -n "s/.*\"$TARGET\":{\"file\":\"\([^\"]*\)\",\"sha256\":\"\([0-9a-f]*\)\",\"size\":\([0-9]*\).*/\1 \2 \3/p")"
 [ -n "$ASSET" ] || die "manifest has no asset for $TARGET"
 set -- $ASSET

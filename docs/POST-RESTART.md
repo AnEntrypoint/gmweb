@@ -42,17 +42,13 @@ Expected:
 - gm installer logs show the canonical source and manifest/sha256/size/version evidence.
 - `/config/logs/supervisor.log` shows the supervisor and service health monitoring, not a blocking installer wait.
 
-From the repository workspace, compare the canonical gm installer:
+From the repository, verify the installer against the live release manifest:
 
 ```sh
-sha256sum docker/install-gm.sh /workspace/gm/scripts/install.sh
+node scripts/check-gm-release-contract.mjs --live
 ```
 
-The hashes must match. If `scripts/check-gm-upstream-drift.mjs` reports drift, update with:
-
-```sh
-cp /workspace/gm/scripts/install.sh docker/install-gm.sh
-```
+Every check must pass.
 
 then rerun both check suites and the container-path/runtime gates.
 
@@ -73,7 +69,7 @@ npm run check:post-restart
 node startup/check-post-restart.mjs --offline
 ```
 
-It validates this document's command strings, real repository paths, `/workspace/gm/scripts/install.sh`, log paths, sha parity command, bounded timeout, secret/publish exclusions, and the links to this plan. It contacts no service and makes no filesystem changes outside reading.
+It validates this document's command strings, real repository paths, the release-contract command, log paths, bounded timeout, secret/publish exclusions, and the links to this plan. It contacts no service and makes no filesystem changes outside reading.
 
 Live is opt-in:
 
@@ -83,14 +79,14 @@ node startup/check-post-restart.mjs --live
 
 It performs only bounded read-only `curl -fsS` GET probes against the configured local URL/port and reads local logs/runtime tree when available. If no local service responds it prints `LIVE_EVIDENCE`, `UNAVAILABLE`, and exits `0`. `UNAVAILABLE` means "not verified live"; it does not mean the offline plan failed. Live mode does not start or restart containers and does not require credentials.
 
-Upstream drift is checked separately:
+The release contract is checked separately:
 
 ```sh
-npm run check:gm-drift
-node scripts/check-gm-upstream-drift.mjs
+npm run check:gm-release-contract
+npm run check:gm-release-contract -- --live
 ```
 
-It records `/workspace/gm` HEAD, byte hashes, and behavioral signatures. On drift it reports the first differing section/line and the exact copy-and-recheck action, then exits non-zero. It never modifies `/workspace/gm`.
+The offline form validates the installer contract and the gm-install wiring. The `--live` form fetches the release manifest and verifies the x64-linux archive. It is read-only and never modifies gm or gmweb.
 
 ## Rollback
 
@@ -105,17 +101,7 @@ npm run report:rollout
 npm run validate:rollout-report
 ```
 
-Outputs: `docs/ROLLOUT_REPORT.json` and `docs/ROLLOUT_REPORT.md`. The report records gmweb/gm git state, installer sha256 parity, active AgentGUI spec, every gate count and exit code, offline/live post-restart status, exact rollout commands, rollback, and `ok: true` only when all reported gates pass. Apart from `generatedAt`, its content is deterministic from the current files and gate outputs.
-
-Bounded upstream watcher (10 minutes / 15s by default; `--once` for one deterministic check):
-
-```sh
-npm run watch:gm-drift
-node startup/check-gm-upstream-drift.mjs --watch --once
-node startup/watch-gm-drift.mjs --once
-```
-
-It runs the drift gate, regenerates the rollout report if `/workspace/gm/scripts/install.sh` changes, and prints the exact manual `cp /workspace/gm/scripts/install.sh docker/install-gm.sh` action on drift. It never copies/modifies gm or gmweb automatically.
+Outputs: `docs/ROLLOUT_REPORT.json` and `docs/ROLLOUT_REPORT.md`. The report records gmweb/gm git state, installer contract, active AgentGUI spec, every gate count and exit code, offline/live post-restart status, exact rollout commands, rollback, and `ok: true` only when all reported gates pass. Apart from `generatedAt`, its content is deterministic from the current files and gate outputs.
 
 ## Bounded live post-restart probe
 

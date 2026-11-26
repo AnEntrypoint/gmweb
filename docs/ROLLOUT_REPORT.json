@@ -1,24 +1,23 @@
 {
   "schema": 4,
-  "generatedAt": "2026-11-11T12:12:43.928Z",
+  "generatedAt": "2026-11-26T14:45:28.926Z",
   "ok": true,
   "generatedBy": "startup/rollout-report.mjs",
   "gmweb": {
-    "head": "6b646abcd39acc89b0bc38958abdb61a8ef96020",
+    "head": "b27fcfe75be9e4a79194f91b3df2bad3a7e0a10d",
     "dirty": true,
-    "status": "M GM_INSTALL.md\n M docs/CONTAINER-ROLLOUT.md\n M docs/POST-RESTART.md\n M docs/ROLLOUT_REPORT.json\n M docs/ROLLOUT_REPORT.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M package.json\n M readme.md\n M startup/check-release-readiness.mjs\n M startup/package.json\n M startup/rollout-report.mjs\n M startup/validate-rollout-report.mjs\n?? docs/RELEASE_READINESS.json\n?? docs/RELEASE_READINESS.md\n?? startup/check-hidden-tokens.mjs\n?? startup/check-survivors.mjs\n?? startup/validate-release-readiness.mjs"
+    "status": "M AGENTS.md\n M GM_INSTALL.md\n M docker/install-gm.sh\n M docs/CONTAINER-ROLLOUT.md\n M docs/POST-RESTART.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M package.json\nD  scripts/check-gm-upstream-drift.mjs\n M scripts/check-rollout-docs.mjs\n M startup/check-post-restart.mjs\n M startup/check-runtime-install.mjs\n M startup/check-startup-sources.mjs\n M startup/package.json\n M startup/rollout-report.mjs\n M startup/services/agentgui.js\n M startup/services/gm-install.js\n M startup/simulate-container-startup.mjs\n M startup/validate-rollout-report.mjs\nD  startup/watch-gm-drift.mjs\n?? docs/PENDING_VALIDATION.md\n?? docs/agentgui-terminal-handoff.md\n?? scripts/check-gm-release-contract.mjs\n?? startup/lib/gm-installer.mjs"
   },
   "gm": {
-    "head": "f6a655ded929762414377b686dc07df2312f37bf",
-    "dirty": false,
-    "status": "",
-    "source": "/workspace/gm/scripts/install.sh",
-    "installerSha256": "18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e"
+    "contract": "release-manifest",
+    "manifestUrl": "https://github.com/AnEntrypoint/gm/releases/download/latest/manifest.json",
+    "releaseBase": "https://github.com/AnEntrypoint/gm/releases/download/latest"
   },
   "installer": {
+    "contract": "release-manifest",
     "vendoredPath": "docker/install-gm.sh",
-    "vendoredSha256": "18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e",
-    "byteParity": true
+    "vendoredSha256": "b965f69740e4c92a6c22370fbe905e0deaec223f56ecceb68cf1b1e3ad248af8",
+    "contractMissing": []
   },
   "agentGui": {
     "activeSpec": "github:AnEntrypoint/agentgui#main",
@@ -28,29 +27,29 @@
   "gates": [
     {
       "name": "static-source",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-startup-sources.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-startup-sources.mjs",
       "exitCode": 0,
-      "passed": 82,
-      "total": 82,
-      "count": "82/82",
+      "passed": 63,
+      "total": 63,
+      "count": "63/63",
       "status": "PASS",
       "ok": true,
       "failures": []
     },
     {
       "name": "runtime-install",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-runtime-install.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-runtime-install.mjs",
       "exitCode": 0,
-      "passed": 38,
-      "total": 38,
-      "count": "38/38",
+      "passed": 37,
+      "total": 37,
+      "count": "37/37",
       "status": "PASS",
       "ok": true,
       "failures": []
     },
     {
       "name": "container-startup-path",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-container-startup-path.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-container-startup-path.mjs",
       "exitCode": 0,
       "passed": 65,
       "total": 65,
@@ -61,18 +60,18 @@
     },
     {
       "name": "rollout-docs",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node scripts/check-rollout-docs.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node scripts/check-rollout-docs.mjs",
       "exitCode": 0,
-      "passed": 27,
-      "total": 27,
-      "count": "27/27",
+      "passed": 28,
+      "total": 28,
+      "count": "28/28",
       "status": "PASS",
       "ok": true,
       "failures": []
     },
     {
       "name": "post-restart-offline",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-post-restart.mjs --offline",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-post-restart.mjs --offline",
       "exitCode": 0,
       "passed": 22,
       "total": 22,
@@ -83,7 +82,7 @@
     },
     {
       "name": "post-restart-live",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-post-restart.mjs --live",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-post-restart.mjs --live",
       "exitCode": 0,
       "passed": 22,
       "total": 22,
@@ -93,8 +92,8 @@
       "failures": []
     },
     {
-      "name": "gm-upstream-drift",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node scripts/check-gm-upstream-drift.mjs",
+      "name": "gm-release-contract",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node scripts/check-gm-release-contract.mjs",
       "exitCode": 0,
       "passed": 9,
       "total": 9,
@@ -105,7 +104,7 @@
     },
     {
       "name": "live-probe-selftest",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/live-post-restart-probe.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/live-post-restart-probe.mjs",
       "exitCode": 0,
       "passed": 4,
       "total": 4,
@@ -116,7 +115,7 @@
     },
     {
       "name": "live-probe-fixtures",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-live-probe-fixtures.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-live-probe-fixtures.mjs",
       "exitCode": 0,
       "passed": 16,
       "total": 16,
@@ -127,7 +126,7 @@
     },
     {
       "name": "simulated-startup",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/simulate-container-startup.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/simulate-container-startup.mjs",
       "exitCode": 0,
       "passed": 19,
       "total": 19,
@@ -138,7 +137,7 @@
     },
     {
       "name": "simulated-startup-gate",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-simulated-startup.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-simulated-startup.mjs",
       "exitCode": 0,
       "passed": 13,
       "total": 13,
@@ -207,7 +206,7 @@
     "reason": "Container boot re-fetches STARTUP_REF into /opt/gmweb-startup/ before supervisor starts."
   },
   "rollback": "Revert changed files on main (or deployment STARTUP_REF), then repeat the same container restart.",
-  "driftAction": "cp /workspace/gm/scripts/install.sh /workspace/gmweb/docker/install-gm.sh",
+  "releaseContractAction": "node scripts/check-gm-release-contract.mjs --live",
   "guarantees": [
     "no network",
     "no real install",

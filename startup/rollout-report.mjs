@@ -1,14 +1,12 @@
 #!/usr/bin/env node
-// Generate docs/ROLLOUT_REPORT.json and docs/ROLLOUT_REPORT.md from real,
-// offline gate runs. Deterministic except generatedAt and git worktree status.
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
+import { MANIFEST_URL, RELEASE_BASE, missingInstallerContract } from './lib/gm-installer.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GM_SOURCE = process.env.GM_SOURCE || '/workspace/gm/scripts/install.sh';
 const GATES = [
   { name: 'static-source', command: process.execPath, args: ['startup/check-startup-sources.mjs'], countPattern: /(\d+)\/(\d+) checks passed/ },
   { name: 'runtime-install', command: process.execPath, args: ['startup/check-runtime-install.mjs'], countPattern: /(\d+)\/(\d+) runtime checks passed/ },
@@ -16,7 +14,7 @@ const GATES = [
   { name: 'rollout-docs', command: process.execPath, args: ['scripts/check-rollout-docs.mjs'], countPattern: /(\d+)\/(\d+) rollout-docs checks passed/ },
   { name: 'post-restart-offline', command: process.execPath, args: ['startup/check-post-restart.mjs', '--offline'], countPattern: /(\d+)\/(\d+) post-restart checks passed; STATUS=([A-Z_]+)/ },
   { name: 'post-restart-live', command: process.execPath, args: ['startup/check-post-restart.mjs', '--live'], countPattern: /(\d+)\/(\d+) post-restart checks passed; STATUS=([A-Z_]+)/ },
-  { name: 'gm-upstream-drift', command: process.execPath, args: ['scripts/check-gm-upstream-drift.mjs'], countPattern: /(\d+)\/(\d+) gm-drift checks passed/ },
+  { name: 'gm-release-contract', command: process.execPath, args: ['scripts/check-gm-release-contract.mjs'], countPattern: /(\d+)\/(\d+) gm-release checks passed/ },
   { name: 'live-probe-selftest', command: process.execPath, args: ['startup/live-post-restart-probe.mjs'], countPattern: /PROBE_CHECKS (\d+)\/(\d+)[\s\S]*?STATUS=([A-Z_]+)/ },
   { name: 'live-probe-fixtures', command: process.execPath, args: ['startup/check-live-probe-fixtures.mjs'], countPattern: /(\d+)\/(\d+) live-probe fixture checks passed/ },
   { name: 'simulated-startup', command: process.execPath, args: ['startup/simulate-container-startup.mjs'], countPattern: /(\d+)\/(\d+) simulated-startup checks passed[\s\S]*?SIMULATED_STARTUP_STATUS=([A-Z_]+)/ },
@@ -50,14 +48,12 @@ function gate(runResult, gateDef) {
 const results = GATES.map((def) => gate(run(def.command, def.args), def));
 const activeAgentGuiSpec = readFileSync(join(ROOT, 'startup/services/agentgui.js'), 'utf8')
   .match(/const AGENTGUI_PACKAGE = '([^']+)'/)?.[1] || 'UNAVAILABLE';
-const gmHead = git('/workspace/gm', ['rev-parse', 'HEAD']);
-const gmStatus = git('/workspace/gm', ['status', '--short']);
 const gmwebHead = git(ROOT, ['rev-parse', 'HEAD']);
 const gmwebStatus = git(ROOT, ['status', '--short']);
-const upstreamSha = existsSync(GM_SOURCE) ? sha(GM_SOURCE) : 'UNAVAILABLE';
 const vendoredSha = sha(join(ROOT, 'docker/install-gm.sh'));
-const byteParity = upstreamSha === vendoredSha;
-const ok = results.every((r) => r.ok) && byteParity && activeAgentGuiSpec === 'github:AnEntrypoint/agentgui#main';
+const installerText = readFileSync(join(ROOT, 'docker/install-gm.sh'), 'utf8');
+const contractMissing = missingInstallerContract(installerText);
+const ok = results.every((r) => r.ok) && contractMissing.length === 0 && activeAgentGuiSpec === 'github:AnEntrypoint/agentgui#main';
 
 const report = {
   schema: 4,
@@ -65,8 +61,8 @@ const report = {
   ok,
   generatedBy: 'startup/rollout-report.mjs',
   gmweb: { head: gmwebHead, dirty: gmwebStatus !== 'UNAVAILABLE' && gmwebStatus.length > 0, status: gmwebStatus },
-  gm: { head: gmHead, dirty: gmStatus !== 'UNAVAILABLE' && gmStatus.length > 0, status: gmStatus, source: GM_SOURCE, installerSha256: upstreamSha },
-  installer: { vendoredPath: 'docker/install-gm.sh', vendoredSha256: vendoredSha, byteParity },
+  gm: { contract: 'release-manifest', manifestUrl: MANIFEST_URL, releaseBase: RELEASE_BASE },
+  installer: { contract: 'release-manifest', vendoredPath: 'docker/install-gm.sh', vendoredSha256: vendoredSha, contractMissing },
   agentGui: { activeSpec: activeAgentGuiSpec, requiredSpec: 'github:AnEntrypoint/agentgui#main', npmPinsAllowed: false },
   gates: results,
   postRestart: {
@@ -112,7 +108,7 @@ const report = {
     reason: 'Container boot re-fetches STARTUP_REF into /opt/gmweb-startup/ before supervisor starts.',
   },
   rollback: 'Revert changed files on main (or deployment STARTUP_REF), then repeat the same container restart.',
-  driftAction: `cp ${GM_SOURCE} ${join(ROOT, 'docker/install-gm.sh')}`,
+  releaseContractAction: 'node scripts/check-gm-release-contract.mjs --live',
   guarantees: ['no network', 'no real install', 'no MCP registration overwrite', 'no restart', 'no publish', 'no long-lived service'],
   failures: ok ? [] : results.filter((r) => !r.ok).map((r) => `${r.name}: exit=${r.exitCode} count=${r.count} ${r.failures.join(' ')}`),
 };
@@ -127,10 +123,8 @@ const lines = [
   '## State',
   '',
   `- gmweb HEAD: \`${gmwebHead}\`${report.gmweb.dirty ? ' (dirty worktree)' : ''}`,
-  `- gm HEAD: \`${gmHead}\`${report.gm.dirty ? ' (dirty worktree)' : ''}`,
-  `- gm installer SHA256: \`${upstreamSha}\``,
   `- gmweb vendored installer SHA256: \`${vendoredSha}\``,
-  `- byte parity: ${byteParity}`,
+  `- installer contract release-manifest; missing markers: \`${contractMissing.length}\``,
   `- active AgentGUI spec: \`${activeAgentGuiSpec}\``,
   `- offline post-restart: ${report.postRestart.offlineStatus}`,
   `- live post-restart: ${report.postRestart.liveStatus}`,

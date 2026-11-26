@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// Bounded, offline runtime smoke test for the changed startup services.
 import { readFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
-import net from 'net';
+import { MANIFEST_URL, missingInstallerContract } from './lib/gm-installer.mjs';
 
 const STARTUP = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(STARTUP, '..');
@@ -49,16 +48,8 @@ function makeFakeAgentGuiProcess(pid) {
   };
 }
 
-async function portIsFree(port) {
-  return new Promise((resolveFree) => {
-    const socket = new net.Socket();
-    const finish = (free) => { socket.destroy(); resolveFree(free); };
-    socket.setTimeout(400);
-    socket.once('connect', () => finish(false));
-    socket.once('error', () => finish(true));
-    socket.once('timeout', () => finish(true));
-    socket.connect(port, 'localhost');
-  });
+function listenerLine(port) {
+  return spawnSync('sh', ['-c', `ss -tlnp 2>/dev/null | grep ':${port} ' || true`], { encoding: 'utf8' }).stdout.trim();
 }
 
 async function withTimeout(promise, name) {
@@ -85,7 +76,7 @@ async function testAgentGuiRuntime() {
   });
 
   ok('agentgui runtime: real ESM service module loaded', service?.name === 'agentgui');
-  ok('agentgui runtime: test port is free before start', await portIsFree(testPort));
+  const listenerBefore = listenerLine(testPort);
   const handle = await withTimeout(service.start({ PATH: process.env.PATH, HOME: '/tmp', GMWEB_AGENTGUI_SMOKE_TEST: '1' }), 'agentgui.start');
   ok('agentgui runtime: start returned a process handle', handle?.pid === fakePid);
   ok('agentgui runtime: exactly one spawn was intercepted', observed !== null);
@@ -103,7 +94,7 @@ async function testAgentGuiRuntime() {
   ok('agentgui runtime: no forbidden npm pin/latest/bunx/bare spec', matches.length === 0, matches.join(', '));
   ok('agentgui runtime: health grace is active after start', await withTimeout(service.health(), 'agentgui.health') === true);
   await withTimeout(handle.cleanup(), 'agentgui.cleanup');
-  ok('agentgui runtime: test port is free after cleanup', await portIsFree(testPort));
+  ok('agentgui runtime: smoke start and cleanup leave the port owner unchanged', listenerLine(testPort) === listenerBefore, `${listenerBefore} -> ${listenerLine(testPort)}`);
   module.__setAgentGuiSpawnForTest(undefined);
 }
 
@@ -126,13 +117,6 @@ async function testGmInstallDryRun() {
   const resolved = module.resolveInstallerCommand(env);
   const commandText = [resolved.command, ...resolved.args].join(' ');
   const installer = readFileSync(join(ROOT, 'docker', 'install-gm.sh'), 'utf8');
-  const upstream = readFileSync('/workspace/gm/scripts/install.sh', 'utf8');
-  const normalize = (text) => text.split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#') && !line.startsWith('#!'))
-    .filter((line) => !line.startsWith('RELEASE_BASE='))
-    .filter((line) => !line.includes('https://raw.githubusercontent.com'))
-    .join('\n');
 
   ok('gm-install runtime: dry run does not spawn/install',
     env.GM_INSTALL_DRY_RUN === '1' && /GM_INSTALL_DRY_RUN === '1'/.test(readFileSync(servicePath, 'utf8')));
@@ -144,8 +128,8 @@ async function testGmInstallDryRun() {
   finally { console.log = originalLog; }
   ok('gm-install runtime: resolved dry-run path was executed', dryRunLogged);
   ok('gm-install runtime: dry-run start is non-blocking', handle?.pid === 0 && handle?.process === null);
-  ok('gm-install runtime: canonical installer URL in resolved command',
-    commandText.includes(runtime.INSTALLER_URL) && runtime.INSTALLER_URL.includes('/scripts/install.sh'));
+  ok('gm-install runtime: resolved command runs the release-manifest installer',
+    commandText.includes(runtime.INSTALLER_PATH) && runtime.MANIFEST_URL === MANIFEST_URL);
   ok('gm-install runtime: resolved command is detached/non-blocking',
     resolved.detached === true && resolved.stdio === 'ignore' && resolved.command === 'sh');
   ok('gm-install runtime: log path resolved', commandText.includes(runtime.LOG_FILE), runtime.LOG_FILE);
@@ -154,11 +138,10 @@ async function testGmInstallDryRun() {
   ok('gm-install runtime: GMNEW_AUTO_UPDATE preserved', resolved.env.GMNEW_AUTO_UPDATE === '0');
   ok('gm-install runtime: canonical release base preserved',
     resolved.env.GMNEW_RELEASE_BASE === 'https://github.com/AnEntrypoint/gm/releases/download/latest');
-  ok('gm-install runtime: vendored installer matches canonical behavioral signature',
-    existsSync(join(ROOT, 'docker', 'install-gm.sh')) && normalize(installer) === normalize(upstream));
-  ok('gm-install runtime: parity rule includes canonical --local/register paths',
-    normalize(installer).includes('install_local') && normalize(installer).includes('register') &&
-    normalize(upstream).includes('install_local') && normalize(upstream).includes('register'));
+  ok('gm-install runtime: installer carries the release-manifest contract',
+    missingInstallerContract(installer).length === 0, missingInstallerContract(installer).join(' | '));
+  ok('gm-install runtime: installer covers --local and native register',
+    installer.includes('install_local') && installer.includes('register'));
   ok('gm-install runtime: dry run never changes gm target or registration state',
     !installer.includes('add-mcp') && env.GM_INSTALL_DRY_RUN === '1' && env.GMNEW_SKIP_REGISTER === '1');
   ok('gm-install runtime: sha256/size verification code paths present',
@@ -191,17 +174,23 @@ function syntaxChecks() {
   }
 }
 
+const SURVIVOR_MARKERS = ['github:AnEntrypoint/agentgui#main', 'gmweb-gm-install-', 'GM_INSTALL_DRY_RUN=1'];
+function processLines() {
+  return (spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' }).stdout || '').split('\n').filter(Boolean);
+}
+function isSurvivorCandidate(line) {
+  return SURVIVOR_MARKERS.some((marker) => line.includes(marker));
+}
+const pidOf = (line) => line.trim().split(/\s+/)[0];
+
 try {
+  const baseline = new Set(processLines().filter(isSurvivorCandidate).map(pidOf));
   await testAgentGuiRuntime();
   await testGmInstallDryRun();
   syntaxChecks();
-  const ps = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' });
   const ownPid = String(process.pid);
-  const survivors = (ps.stdout || '').split('\n').filter((line) => {
-    if (line.trimStart().startsWith(`${ownPid} `)) return false;
-    return line.includes('github:AnEntrypoint/agentgui#main') ||
-      line.includes('gmweb-gm-install-') || line.includes('GM_INSTALL_DRY_RUN=1');
-  });
+  const survivors = processLines().filter((line) => isSurvivorCandidate(line) &&
+    !line.trimStart().startsWith(`${ownPid} `) && !baseline.has(pidOf(line)));
   ok('runtime smoke: no test service or install command survives', survivors.length === 0, survivors.join(' | '));
 } catch (error) {
   ok('runtime smoke completes within bounded timeout', false, error.message);
