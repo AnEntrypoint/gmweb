@@ -27,7 +27,7 @@ ok('simulation reports PASS', status === 'PASS');
 ok('simulation reports 19/19', count?.[1] === '19' && count?.[2] === '19', count?.[0] || 'no count');
 ok('simulation proves supervisor-first', /supervisor\/dependency sort starts before background installer/.test(out));
 ok('simulation proves AgentGUI GitHub spawn', /AGENTGUI_SPAWN \{"bin":"[^"]*npx","args":\["-y","github:AnEntrypoint\/agentgui#main"\]/.test(out));
-ok('simulation proves gm dry run', /GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 detached=true/.test(out) && /GM_DRY_RUN_COMMAND "sh" detached=true/.test(out));
+ok('simulation proves gm dry run', /GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 non_blocking=true/.test(out) && /GM_DRY_RUN_RELEASE https:\/\/github\.com\/AnEntrypoint\/gm\/releases\/download\/latest/.test(out));
 ok('simulation proves temp cleanup', /temporary workspace cleaned/.test(out) && /tempDirHandling=removed/.test(out));
 ok('simulation proves no network/MCP/install/survivors', /noNetwork=true noMCP=true noInstall=true noSurvivors=true/.test(out));
 ok('simulation timeout bounded below 20s', Number(out.match(/timeout_ms=(\d+)/)?.[1] || 99999) < 20000);

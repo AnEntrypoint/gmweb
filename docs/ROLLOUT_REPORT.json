@@ -1,22 +1,21 @@
 {
   "schema": 4,
-  "generatedAt": "2026-11-26T14:45:28.926Z",
+  "generatedAt": "2026-11-26T14:54:00.628Z",
   "ok": true,
   "generatedBy": "startup/rollout-report.mjs",
   "gmweb": {
-    "head": "b27fcfe75be9e4a79194f91b3df2bad3a7e0a10d",
+    "head": "f9a156985892331a19bc79d9d197b80f683b80fd",
     "dirty": true,
-    "status": "M AGENTS.md\n M GM_INSTALL.md\n M docker/install-gm.sh\n M docs/CONTAINER-ROLLOUT.md\n M docs/POST-RESTART.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M package.json\nD  scripts/check-gm-upstream-drift.mjs\n M scripts/check-rollout-docs.mjs\n M startup/check-post-restart.mjs\n M startup/check-runtime-install.mjs\n M startup/check-startup-sources.mjs\n M startup/package.json\n M startup/rollout-report.mjs\n M startup/services/agentgui.js\n M startup/services/gm-install.js\n M startup/simulate-container-startup.mjs\n M startup/validate-rollout-report.mjs\nD  startup/watch-gm-drift.mjs\n?? docs/PENDING_VALIDATION.md\n?? docs/agentgui-terminal-handoff.md\n?? scripts/check-gm-release-contract.mjs\n?? startup/lib/gm-installer.mjs"
+    "status": "M AGENTS.md\n M Dockerfile\n M Dockerfile.headless\n M GM_INSTALL.md\nD  docker/install-gm.sh\n M docker/rest-of-startup.sh\n M docs/CONTAINER-ROLLOUT.md\n M docs/POST-RESTART.md\n M docs/ROLLOUT_REPORT.json\n M docs/ROLLOUT_REPORT.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M scripts/check-gm-release-contract.mjs\n M scripts/check-rollout-docs.mjs\n M startup/check-container-startup-path.mjs\n M startup/check-post-restart.mjs\n M startup/check-runtime-install.mjs\n M startup/check-simulated-startup.mjs\n M startup/check-startup-sources.mjs\nD  startup/lib/gm-installer.mjs\n M startup/rollout-report.mjs\n M startup/services/gm-install.js\n M startup/simulate-container-startup.mjs\n M startup/validate-rollout-report.mjs\n?? docs/agentgui-terminal-handoff.md\n?? startup/lib/gm-release.mjs"
   },
   "gm": {
     "contract": "release-manifest",
-    "manifestUrl": "https://github.com/AnEntrypoint/gm/releases/download/latest/manifest.json",
     "releaseBase": "https://github.com/AnEntrypoint/gm/releases/download/latest"
   },
   "installer": {
     "contract": "release-manifest",
-    "vendoredPath": "docker/install-gm.sh",
-    "vendoredSha256": "b965f69740e4c92a6c22370fbe905e0deaec223f56ecceb68cf1b1e3ad248af8",
+    "releaseModulePath": "startup/lib/gm-release.mjs",
+    "releaseModuleSha256": "740c41758282fbee4c50fbcb505013ca49161c8b71cb76e8fcf16397c5e30b52",
     "contractMissing": []
   },
   "agentGui": {
@@ -29,9 +28,9 @@
       "name": "static-source",
       "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-startup-sources.mjs",
       "exitCode": 0,
-      "passed": 63,
-      "total": 63,
-      "count": "63/63",
+      "passed": 58,
+      "total": 58,
+      "count": "58/58",
       "status": "PASS",
       "ok": true,
       "failures": []
@@ -40,9 +39,9 @@
       "name": "runtime-install",
       "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-runtime-install.mjs",
       "exitCode": 0,
-      "passed": 37,
-      "total": 37,
-      "count": "37/37",
+      "passed": 27,
+      "total": 27,
+      "count": "27/27",
       "status": "PASS",
       "ok": true,
       "failures": []
@@ -51,9 +50,9 @@
       "name": "container-startup-path",
       "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-container-startup-path.mjs",
       "exitCode": 0,
-      "passed": 65,
-      "total": 65,
-      "count": "65/65",
+      "passed": 59,
+      "total": 59,
+      "count": "59/59",
       "status": "PASS",
       "ok": true,
       "failures": []
@@ -95,9 +94,9 @@
       "name": "gm-release-contract",
       "command": "/config/nvm/versions/node/v24.14.1/bin/node scripts/check-gm-release-contract.mjs",
       "exitCode": 0,
-      "passed": 9,
-      "total": 9,
-      "count": "9/9",
+      "passed": 15,
+      "total": 15,
+      "count": "15/15",
       "status": "PASS",
       "ok": true,
       "failures": []

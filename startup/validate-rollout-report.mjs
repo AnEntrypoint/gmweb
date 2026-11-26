@@ -4,7 +4,6 @@ import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
-import { missingInstallerContract } from './lib/gm-installer.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT_JSON = join(ROOT, 'docs/ROLLOUT_REPORT.json');
@@ -28,7 +27,7 @@ ok('report Markdown exists', existsSync(REPORT_MD));
 if (!existsSync(REPORT_JSON) || !existsSync(REPORT_MD)) { console.log('0/2 report-validation checks passed'); process.exit(1); }
 const report = JSON.parse(readFileSync(REPORT_JSON, 'utf8'));
 const md = readFileSync(REPORT_MD, 'utf8');
-const vendoredSha = sha(join(ROOT, 'docker/install-gm.sh'));
+const releaseModuleSha = sha(join(ROOT, 'startup/lib/gm-release.mjs'));
 const agentgui = file('startup/services/agentgui.js');
 const activeSpec = agentgui.match(/const AGENTGUI_PACKAGE = '([^']+)'/)?.[1];
 
@@ -43,8 +42,8 @@ ok('report schema includes postRestartProbe', report.schema >= 2 && report.postR
 ok('report postRestartProbe statuses and fixtures', JSON.stringify(report.postRestartProbe?.statuses) === JSON.stringify(['SELFTEST','PASS','FAIL','UNAVAILABLE']) && report.postRestartProbe?.fixtures?.healthy === 'PASS' && report.postRestartProbe?.fixtures?.['stale-npm-pin'] === 'FAIL' && report.postRestartProbe?.fixtures?.unreachable === 'UNAVAILABLE');
 ok('report contains live-probe gates', (report.gates || []).some((g) => g.name === 'live-probe-selftest' && g.ok) && (report.gates || []).some((g) => g.name === 'live-probe-fixtures' && g.ok));
 ok('report has generatedAt', typeof report.generatedAt === 'string' && !Number.isNaN(Date.parse(report.generatedAt)));
-ok('report installer hash matches live file', report.installer?.vendoredSha256 === vendoredSha && report.installer?.contract === 'release-manifest');
-ok('installer release-manifest contract is live', missingInstallerContract(readFileSync(join(ROOT, 'docker/install-gm.sh'), 'utf8')).length === 0);
+ok('report installer hash matches live file', report.installer?.releaseModuleSha256 === releaseModuleSha && report.installer?.contract === 'release-manifest');
+ok('installer release-manifest contract is live', ['export async function installRelease', '.gmnew-update.json', 'manifest.json'].every((m) => file('startup/lib/gm-release.mjs').includes(m)));
 ok('report active AgentGUI spec matches live file', activeSpec === 'github:AnEntrypoint/agentgui#main' && report.agentGui?.activeSpec === activeSpec);
 ok('report rollout commands are exact', report.rollout?.productionCommand === 'docker compose restart gmweb' && report.rollout?.headlessCommand === 'docker compose -f docker-compose.headless.yaml restart gmweb-headless');
 ok('report Markdown states ok true', /ok: true/.test(md));
@@ -81,7 +80,7 @@ for (const [doc, link] of [['docs/POST-RESTART.md', 'ROLLOUT_REPORT'], ['docs/CO
   ok(`${doc} links rollout report`, file(doc).includes(link));
 }
 const forbidden = [['agentgui', '1.0.1126'].join('@'), 'agentgui@latest', /bunx[^\n]*agentgui@/, /npx[^\n]*-y[^\n]*['"]agentgui['"]/];
-const activeSources = ['startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/index.js', 'docker/rest-of-startup.sh', 'docker/install-gm.sh'].map(file).join('\n');
+const activeSources = ['startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/index.js', 'docker/rest-of-startup.sh', 'startup/lib/gm-release.mjs'].map(file).join('\n');
 ok('no forbidden active AgentGUI npm spec', !forbidden.some((p) => typeof p === 'string' ? activeSources.includes(p) : p.test(activeSources)));
 
 const secretPatterns = [/gh[pousr]_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/, /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/, /AKIA[0-9A-Z]{16}/, /X-Amz-(Algorithm|Credential|Signature)/i, /(?:token|api[_-]?key|secret)\s*[:=]\s*['"][^'"$<{]{12,}['"]/i];
@@ -96,8 +95,6 @@ for (const relative of ['startup/start.sh', 'startup.sh', 'docker/rest-of-startu
   const r = run('bash', ['-n', join(ROOT, relative)]);
   ok(`bash -n ${relative}`, r.status === 0, (r.stderr || '').trim());
 }
-const shCheck = run('sh', ['-n', join(ROOT, 'docker/install-gm.sh')]);
-ok('sh -n docker/install-gm.sh', shCheck.status === 0, (shCheck.stderr || '').trim());
 ok('git diff --check', run('git', ['diff', '--check'], ROOT).status === 0);
 
 const ps = run('ps', ['-eo', 'pid=,args=']);

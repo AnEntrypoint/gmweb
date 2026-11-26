@@ -12,7 +12,7 @@ To pass a playwriter/MCP config path to the native install:
 gm install --mcp-config <path>
 ```
 
-gmweb's supervisor service `startup/services/gm-install.js` runs the vendored implementation of that contract, `docker/install-gm.sh`, detached, after supervisor startup has already proceeded. It logs to `/config/logs/gm-install.log`, reports health on `~/.gmnew/current/gm` plus `.gmnew-update.json`, and retries via the normal supervisor health loop when an install fails. A slow GitHub download therefore never blocks nginx, the supervisor, or any other service.
+gmweb's supervisor service `startup/services/gm-install.js` runs that contract in-process from `startup/lib/gm-release.mjs` (download, sha256 and size check, switch, then native `gm install`) without blocking startup. It logs to `/config/logs/gm-install.log`, reports health on `~/.gmnew/current/gm` plus `.gmnew-update.json`, and retries via the normal supervisor health loop when an install fails. A slow GitHub download therefore never blocks nginx, the supervisor, or any other service.
 
 The installer:
 
@@ -64,7 +64,7 @@ node startup/check-runtime-install.mjs
 
 - It imports the real `startup/services/agentgui.js`, intercepts the single spawn through `__setAgentGuiSpawnForTest`, calls `start()` with `GMWEB_AGENTGUI_SMOKE_TEST=1`, and asserts the constructed command is `npx -y github:AnEntrypoint/agentgui#main`. No `npx`, `bunx`, npm install, git config change, or `gh` credential setup runs in smoke mode.
 - It asserts no forbidden active spec (`agentgui@1.0.1126`, `agentgui@latest`, `bunx ... agentgui@`, or a bare npm spec) appears in the runtime command, then calls the real cleanup path and verifies the test port is free.
-- It exercises `GM_INSTALL_DRY_RUN=1` on the real `gm-install` service and `resolveInstallerCommand()`, proving the release-manifest installer command, `--mcp-config`, `GMNEW_SKIP_REGISTER`, `GMNEW_AUTO_UPDATE`, detached/non-blocking semantics, log path, sha256/size/manifest behavior, and installer parity without spawning an installer.
+- It exercises `GM_INSTALL_DRY_RUN=1` on the real `gm-install` service (a dry run changes nothing) and the fixture install in `scripts/check-gm-release-contract.mjs`, which serves a manifest and archive from localhost and proves the sha256 and size refusals, the version switch, and the native `gm install` call.
 - It verifies no long-lived service or installer command survives with a bounded `ps` scan; the harness excludes only its own PID.
 
 It deliberately does **not** perform a real install into `~/.gmnew/current`, overwrite MCP registration, open port 9897, restart a container, contact the network, or publish/commit/push. There is no live release-manifest probe.
@@ -77,13 +77,13 @@ After this repository change is accepted, restart the container:
 docker compose restart gmweb
 ```
 
-At boot, `docker/rest-of-startup.sh` fetches `STARTUP_REF` (default `main`) into `/opt/gmweb-startup/`, including `startup/services/agentgui.js`, `startup/services/gm-install.js`, and `docker/install-gm.sh`. That fresh fetch is what makes the live supervisor use the GitHub AgentGUI spec and the canonical AUTO GM INSTALL path. A supervisor-only reload can keep cached modules and is not the recommended production step. Immediate post-restart checks, `UNAVAILABLE` live-probe semantics, and release-contract checks are in [`docs/POST-RESTART.md`](docs/POST-RESTART.md).
+At boot, `docker/rest-of-startup.sh` fetches `STARTUP_REF` (default `main`) into `/opt/gmweb-startup/`, including `startup/services/agentgui.js`, `startup/services/gm-install.js`, and `startup/lib/gm-release.mjs`. That fresh fetch is what makes the live supervisor use the GitHub AgentGUI spec and the canonical AUTO GM INSTALL path. A supervisor-only reload can keep cached modules and is not the recommended production step. Immediate post-restart checks, `UNAVAILABLE` live-probe semantics, and release-contract checks are in [`docs/POST-RESTART.md`](docs/POST-RESTART.md).
 
 ## Installer contract rule
 
-`docker/install-gm.sh` implements the release-manifest contract. `startup/lib/gm-installer.mjs` lists the markers every installer must contain: the manifest URL, the version read from the start of the manifest, the sha256 and size gate, the staged swap, `gm install`, and `GMNEW_SKIP_REGISTER`. `node scripts/check-gm-release-contract.mjs` checks them offline. `node scripts/check-gm-release-contract.mjs --live` also fetches the live manifest, verifies the x64-linux archive's sha256 and size and the binaries it contains, and confirms the installer's version extraction matches the manifest. The live form is network-bound and is not part of `npm run check`.
+`startup/lib/gm-release.mjs` is the installer. It fetches `manifest.json` from the `AnEntrypoint/gm` release, takes the top-level version and the `x64-linux` or `arm64-linux` asset, downloads the archive, and refuses it unless its size and sha256 match the manifest. It extracts `gmnew-<target>/gm` and `gm-core`, switches `~/.gmnew/current` to `versions/<version>`, records `.gmnew-update.json`, and then runs the native `gm install` (with `--mcp-config` when configured, and skipped when `GMNEW_SKIP_REGISTER=1`). `node scripts/check-gm-release-contract.mjs` checks this against a localhost fixture; `--live` checks the real manifest and archive over the network, so it is not part of `npm run check`. No shell copy of the installer exists: `scripts/install.sh` is not on `AnEntrypoint/gm` main.
 
-
+## Single deterministic rollout report
 
 Generate and validate one offline report before a production restart:
 
@@ -129,7 +129,7 @@ npm run simulate:startup
 node startup/check-simulated-startup.mjs
 ```
 
-`startup/simulate-container-startup.mjs` creates an OS temp workspace, copies the exact `startup/` and `docker/install-gm.sh` files into fetched/runtime trees, puts argv-only mock `curl`, `git`, `npx`, `bunx`, and `sh` binaries first on `PATH`, and imports the real `agentgui.js` and `gm-install.js` modules. It sets `GMNEW_SKIP_REGISTER=1`, `GMWEB_PROBE_TIMEOUT_MS=1200`, `GMWEB_AGENTGUI_SMOKE_TEST=1`, and `GM_INSTALL_DRY_RUN=1`. Dependency sorting puts `gm-install` and `agentgui` in the first parallel group; supervisor readiness is emitted before detached installer resolution.
+`startup/simulate-container-startup.mjs` creates an OS temp workspace, copies the exact `startup/` files into fetched/runtime trees, puts argv-only mock `curl`, `git`, `npx`, `bunx`, and `sh` binaries first on `PATH`, and imports the real `agentgui.js` and `gm-install.js` modules. It sets `GMNEW_SKIP_REGISTER=1`, `GMWEB_PROBE_TIMEOUT_MS=1200`, `GMWEB_AGENTGUI_SMOKE_TEST=1`, and `GM_INSTALL_DRY_RUN=1`. Dependency sorting puts `gm-install` and `agentgui` in the first parallel group; supervisor readiness is emitted before detached installer resolution.
 
 Output artifact: `docs/SIMULATED_STARTUP_OUTPUT.txt` contains the exact command, exit code, status, and bounded output. This is a simulation: unlike the offline post-restart plan it exercises real modules in a temp tree; unlike the explicit `npm run probe:post-restart -- --url ... --log ...` live probe it never contacts a deployment. It never restarts production.
 

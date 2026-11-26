@@ -57,7 +57,7 @@ const headlessCopies = [...headlessDockerfile.matchAll(/^COPY\s+(\S+)\s+(\S+)\s*
 const baked = [
   'docker/99-gmweb-startup.sh', 'docker/custom_startup.sh', 'docker/nginx-setup.sh',
   'docker/nginx-sites-enabled-default', 'docker/rest-of-startup.sh',
-  'docker/background-installs.sh', 'docker/install-gm.sh',
+  'docker/background-installs.sh',
 ];
 for (const path of baked) {
   ok(`Dockerfile bakes ${path}`, dockerCopies.some((c) => c.from === path && c.to.startsWith('/custom-cont-init.d/')));
@@ -95,9 +95,9 @@ try {
   mkdirSync(deployed, { recursive: true });
   for (const relativePath of [
     'startup/index.js', 'startup/config.json', 'startup/start.sh', 'startup/package.json',
-    'startup/services/agentgui.js', 'startup/services/gm-install.js',
+    'startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/lib/gm-release.mjs',
     'startup/check-startup-sources.mjs', 'startup/check-runtime-install.mjs',
-    'startup/check-container-startup-path.mjs', 'docker/install-gm.sh',
+    'startup/check-container-startup-path.mjs',
   ]) {
     cpSync(join(ROOT, relativePath), join(fetched, relativePath));
   }
@@ -107,22 +107,15 @@ try {
     mkdirSync(dirname(target), { recursive: true });
     cpSync(path, target);
   }
-  cpSync(join(fetched, 'docker', 'install-gm.sh'), join(deployed, 'install-gm.sh'));
   for (const relativePath of [
     'index.js', 'config.json', 'start.sh', 'services/agentgui.js', 'services/gm-install.js',
     'check-startup-sources.mjs', 'check-runtime-install.mjs', 'check-container-startup-path.mjs',
-    'install-gm.sh',
   ]) ok(`simulated boot deploys ${relativePath}`, existsSync(join(deployed, relativePath)));
   ok('simulated deployed AgentGUI is byte-identical to source',
     sha(join(ROOT, 'startup/services/agentgui.js')) === sha(join(deployed, 'services/agentgui.js')));
-  ok('simulated deployed installer is byte-identical to docker/install-gm.sh',
-    sha(join(ROOT, 'docker/install-gm.sh')) === sha(join(deployed, 'install-gm.sh')));
-  ok('simulated deployed installer is not the baked stale duplicate',
-    sha(join(deployed, 'install-gm.sh')) === sha(join(ROOT, 'docker/install-gm.sh')));
-  ok('rest-of-startup copies docker/install-gm.sh from fetched tree',
-    /cp \/tmp\/gmweb\/docker\/install-gm\.sh \/opt\/gmweb-startup\/install-gm\.sh/.test(rest));
-  ok('baked /custom-cont-init.d/install-gm.sh is fallback only, not service path',
-    !/custom-cont-init\.d\/install-gm\.sh/.test(gmInstall) && /'install-gm\.sh'/.test(gmInstall));
+  ok('simulated deployed release module is byte-identical to the fetched copy',
+    sha(join(ROOT, 'startup/lib/gm-release.mjs')) === sha(join(deployed, 'lib/gm-release.mjs')));
+  ok('rest-of-startup no longer copies a vendored installer', !/install-gm\.sh/.test(rest));
   ok('background-installs invokes fetched startup/install.sh', background.includes('bash /opt/gmweb-startup/install.sh'));
 } finally {
   rmSync(temp, { recursive: true, force: true });
@@ -142,14 +135,14 @@ ok('dependency sort is used by supervisor startup',
   /groupByDependency/.test(dependencySort + file('startup/lib/supervisor.js')));
 ok('start.sh launches fetched /opt/gmweb-startup/index.js',
   /\/opt\/gmweb-startup\/index\.js/.test(start) && /bash \/opt\/gmweb-startup\/start\.sh/.test(rest));
-ok('gm-install uses fetched install-gm.sh path', gmInstall.includes("'..', 'install-gm.sh'"));
+ok('gm-install uses the fetched release module', gmInstall.includes("'../lib/gm-release.mjs'"));
 
 // 5. Non-blocking startup and health/retry semantics.
 ok('custom_startup spawns rest-of-startup with nohup', /nohup bash \/custom-cont-init\.d\/rest-of-startup\.sh/.test(custom));
 ok('background installs are spawned before supervisor', background.includes('GMWEB BACKGROUND INSTALLS STARTED') &&
   /nohup bash \/custom-cont-init\.d\/background-installs\.sh/.test(rest));
 ok('supervisor start returns immediately from gm-install', /return \{ pid: 0, process: null/.test(gmInstall));
-ok('gm-install child is detached', /detached: true/.test(gmInstall));
+ok('gm-install release install is a non-blocking promise', /installRelease\(installOptions\(env\)\)\s*\.then\(/.test(gmInstall) && /\.catch\(/.test(gmInstall));
 ok('gm-install health retries via supervisor', /async health\(\)[\s\S]*?startInstaller\(/.test(gmInstall));
 ok('AgentGUI preserves 3-minute restart grace', /180000/.test(agentgui));
 ok('startup install script has no AgentGUI npm install', !/agentgui/i.test(installSh));
@@ -158,7 +151,7 @@ ok('startup install script has no AgentGUI npm install', !/agentgui/i.test(insta
 const activeSources = [
   'startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/index.js',
   'startup/start.sh', 'startup/install.sh', 'startup.sh', 'docker/rest-of-startup.sh',
-  'docker/custom_startup.sh', 'docker/background-installs.sh', 'docker/install-gm.sh',
+  'docker/custom_startup.sh', 'docker/background-installs.sh',
   'Dockerfile', 'Dockerfile.headless',
 ].map(file).join('\n');
 const forbidden = [['agentgui', '1.0.1126'].join('@'), 'agentgui@latest',
@@ -182,7 +175,7 @@ for (const relativePath of ['services/agentgui.js', 'services/gm-install.js', 'c
   const r = spawnSync(process.execPath, ['--check', join(STARTUP, relativePath)], { encoding: 'utf8' });
   ok(`node --check ${relativePath}`, r.status === 0, (r.stderr || r.stdout || '').trim());
 }
-for (const [relativePath, interpreter] of [['../docker/install-gm.sh', 'sh'], ['start.sh', 'bash'], ['../docker/rest-of-startup.sh', 'bash'], ['../docker/custom_startup.sh', 'bash'], ['../docker/background-installs.sh', 'bash'], ['../startup.sh', 'bash']]) {
+for (const [relativePath, interpreter] of [['start.sh', 'bash'], ['../docker/rest-of-startup.sh', 'bash'], ['../docker/custom_startup.sh', 'bash'], ['../docker/background-installs.sh', 'bash'], ['../startup.sh', 'bash']]) {
   const r = spawnSync(interpreter, ['-n', join(STARTUP, relativePath)], { encoding: 'utf8' });
   ok(`${interpreter} -n ${relativePath}`, r.status === 0, (r.stderr || r.stdout || '').trim());
 }

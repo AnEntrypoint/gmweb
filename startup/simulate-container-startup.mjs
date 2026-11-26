@@ -36,15 +36,14 @@ try {
     'startup/index.js', 'startup/config.json', 'startup/start.sh', 'startup/package.json',
     'startup/services/agentgui.js', 'startup/services/gm-install.js',
     'startup/lib/dependency-sort.js', 'startup/lib/supervisor.js',
-    'startup/lib/supervisor-logger.js', 'startup/lib/gm-installer.mjs', 'docker/install-gm.sh',
+    'startup/lib/supervisor-logger.js', 'startup/lib/gm-release.mjs',
     'docker/background-installs.sh', 'docker/custom_startup.sh', 'docker/rest-of-startup.sh',
   ];
   for (const rel of files) copy(rel, join(fetched, rel));
   for (const rel of files.filter((f) => f.startsWith('startup/'))) copy(rel, join(runtime, rel.replace('startup/', '')));
-  copy('docker/install-gm.sh', join(runtime, 'install-gm.sh'));
   copy('docker/nginx-sites-enabled-default', join(runtime, 'nginx-sites-enabled-default'));
   ok('simulation copied exact startup files', files.every((f) => existsSync(join(fetched, f))));
-  ok('simulation deployed startup tree', ['index.js', 'config.json', 'start.sh', 'services/agentgui.js', 'services/gm-install.js', 'install-gm.sh'].every((f) => existsSync(join(runtime, f))));
+  ok('simulation deployed startup tree', ['index.js', 'config.json', 'start.sh', 'services/agentgui.js', 'services/gm-install.js', 'lib/gm-release.mjs'].every((f) => existsSync(join(runtime, f))));
 
   mockBin(join(mock, 'curl'), 'if [ "$1" = "-o" ]; then exit 0; fi; printf "mock-manifest\\n"; exit 0');
   mockBin(join(mock, 'git'), 'printf "mock-git\\n"; exit 0');
@@ -70,15 +69,14 @@ try {
   ok('simulation mock PATH precedes system PATH', env.PATH.startsWith(mock));
 
   const orderingPath = join(runtime, 'simulate-order.mjs');
-  writeFileSync(orderingPath, `import { topologicalSort, groupByDependency } from './lib/dependency-sort.js';\nimport gmInstall from './services/gm-install.js';\nimport agentgui from './services/agentgui.js';\nconst services = new Map([['gm-install',gmInstall],['agentgui',agentgui]]);\nconst sorted = topologicalSort(services);\nconst groups = groupByDependency(sorted);\nconsole.log('SUPERVISOR_READY before detached install resolution');\nconsole.log('GROUPS ' + JSON.stringify(groups.map(g=>g.map(s=>s.name))));\nconst gm = await import('./services/gm-install.js');\nawait gm.default.start(process.env);\nconsole.log('GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 detached=true');\nconsole.log('GM_DRY_RUN_COMMAND ' + JSON.stringify(gm.resolveInstallerCommand(process.env).command) + ' detached=' + gm.resolveInstallerCommand(process.env).detached);\nconsole.log('AGENTGUI_SPEC ' + (await import('./services/agentgui.js')).default.name);\n`);
+  writeFileSync(orderingPath, `import { topologicalSort, groupByDependency } from './lib/dependency-sort.js';\nimport gmInstall from './services/gm-install.js';\nimport agentgui from './services/agentgui.js';\nconst services = new Map([['gm-install',gmInstall],['agentgui',agentgui]]);\nconst sorted = topologicalSort(services);\nconst groups = groupByDependency(sorted);\nconsole.log('SUPERVISOR_READY before detached install resolution');\nconsole.log('GROUPS ' + JSON.stringify(groups.map(g=>g.map(s=>s.name))));\nconst gm = await import('./services/gm-install.js');\nconst handle = await gm.default.start(process.env);\nconsole.log('GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=' + (gm.installOptions(process.env).skipRegister ? 1 : 0) + ' non_blocking=' + (handle.pid === 0));\nconsole.log('GM_DRY_RUN_RELEASE ' + gm.installOptions(process.env).releaseBase);\nconsole.log('AGENTGUI_SPEC ' + (await import('./services/agentgui.js')).default.name);\n`);
   const orderRun = spawnSync(process.execPath, [orderingPath], { cwd: runtime, env, encoding: 'utf8', timeout: TIMEOUT_MS });
   const orderOut = `${orderRun.stdout || ''}\n${orderRun.stderr || ''}`;
   ok('bounded simulation child exits 0', Number(orderRun.status) === 0, `exit=${orderRun.status}`);
-  ok('supervisor/dependency sort starts before background installer', orderOut.indexOf('SUPERVISOR_READY') >= 0 && orderOut.indexOf('SUPERVISOR_READY') < orderOut.indexOf('GM_DRY_RUN_COMMAND'));
+  ok('supervisor/dependency sort starts before background installer', orderOut.indexOf('SUPERVISOR_READY') >= 0 && orderOut.indexOf('SUPERVISOR_READY') < orderOut.indexOf('GM_DRY_RUN_EVIDENCE'));
   ok('dependency sort groups real gm-install and agentgui services', /GROUPS \[\["gm-install","agentgui"\]\]/.test(orderOut), orderOut.match(/GROUPS.*/)?.[0] || 'no group output');
-  ok('gm-install resolves detached dry-run command', /GM_DRY_RUN_COMMAND "sh" detached=true/.test(orderOut) && /GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 detached=true/.test(orderOut));
-console.log('GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 detached=true');
-console.log('GM_DRY_RUN_COMMAND "sh" detached=true');
+  ok('gm-install dry run is non-blocking with the release base', /GM_DRY_RUN_EVIDENCE dry_run=1 registration_skipped=1 non_blocking=true/.test(orderOut) && /GM_DRY_RUN_RELEASE https:\/\/github\.com\/AnEntrypoint\/gm\/releases\/download\/latest/.test(orderOut));
+  for (const line of orderOut.split('\n').filter((l) => l.startsWith('GM_DRY_RUN'))) console.log(line);
   ok('AgentGUI service definition loaded from temp tree', /AGENTGUI_SPEC agentgui/.test(orderOut));
 
   const agentProbe = join(runtime, 'simulate-agentgui.mjs');

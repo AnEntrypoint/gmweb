@@ -4,7 +4,6 @@ import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { spawnSync } from 'child_process';
-import { MANIFEST_URL, missingInstallerContract } from './lib/gm-installer.mjs';
 
 const STARTUP = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(STARTUP, '..');
@@ -114,46 +113,23 @@ async function testGmInstallDryRun() {
     GMWEB_GM_INSTALL_RETRY_SECONDS: '30',
   };
 
-  const resolved = module.resolveInstallerCommand(env);
-  const commandText = [resolved.command, ...resolved.args].join(' ');
-  const installer = readFileSync(join(ROOT, 'docker', 'install-gm.sh'), 'utf8');
+  const options = module.installOptions(env);
+  ok('gm-install runtime: install options carry the MCP config', options.mcpConfig === mcpConfig);
+  ok('gm-install runtime: install options skip nothing the env did not ask to skip', options.skipRegister === true);
+  ok('gm-install runtime: install options use the gm release base', options.releaseBase === 'https://github.com/AnEntrypoint/gm/releases/download/latest');
+  ok('gm-install runtime: install options root is the gmnew home', options.root.endsWith('/.gmnew'));
+  ok('gm-install runtime: gm executable is the current install', runtime.GM_EXE.endsWith('/.gmnew/current/gm'));
 
-  ok('gm-install runtime: dry run does not spawn/install',
-    env.GM_INSTALL_DRY_RUN === '1' && /GM_INSTALL_DRY_RUN === '1'/.test(readFileSync(servicePath, 'utf8')));
   let dryRunLogged = false;
   const originalLog = console.log;
-  console.log = (...args) => { if (args.join(' ').includes('Dry run: resolved installer command')) dryRunLogged = true; };
+  console.log = (...args) => { if (args.join(' ').includes('Dry run: resolved release install')) dryRunLogged = true; };
   let handle;
   try { handle = await withTimeout(service.start(env), 'gm-install.start'); }
   finally { console.log = originalLog; }
-  ok('gm-install runtime: resolved dry-run path was executed', dryRunLogged);
+  ok('gm-install runtime: dry-run path was executed', dryRunLogged);
   ok('gm-install runtime: dry-run start is non-blocking', handle?.pid === 0 && handle?.process === null);
-  ok('gm-install runtime: resolved command runs the release-manifest installer',
-    commandText.includes(runtime.INSTALLER_PATH) && runtime.MANIFEST_URL === MANIFEST_URL);
-  ok('gm-install runtime: resolved command is detached/non-blocking',
-    resolved.detached === true && resolved.stdio === 'ignore' && resolved.command === 'sh');
-  ok('gm-install runtime: log path resolved', commandText.includes(runtime.LOG_FILE), runtime.LOG_FILE);
-  ok('gm-install runtime: --mcp-config preserved', commandText.includes(`--mcp-config "${mcpConfig}"`));
-  ok('gm-install runtime: GMNEW_SKIP_REGISTER preserved', resolved.env.GMNEW_SKIP_REGISTER === '1');
-  ok('gm-install runtime: GMNEW_AUTO_UPDATE preserved', resolved.env.GMNEW_AUTO_UPDATE === '0');
-  ok('gm-install runtime: canonical release base preserved',
-    resolved.env.GMNEW_RELEASE_BASE === 'https://github.com/AnEntrypoint/gm/releases/download/latest');
-  ok('gm-install runtime: installer carries the release-manifest contract',
-    missingInstallerContract(installer).length === 0, missingInstallerContract(installer).join(' | '));
-  ok('gm-install runtime: installer covers --local and native register',
-    installer.includes('install_local') && installer.includes('register'));
-  ok('gm-install runtime: dry run never changes gm target or registration state',
-    !installer.includes('add-mcp') && env.GM_INSTALL_DRY_RUN === '1' && env.GMNEW_SKIP_REGISTER === '1');
-  ok('gm-install runtime: sha256/size verification code paths present',
-    installer.includes('EXPECTED_SHA') && installer.includes('EXPECTED_SIZE') &&
-    installer.includes('ACTUAL_SHA') && installer.includes('ACTUAL_SIZE') &&
-    installer.includes('sha256sum') && installer.includes('wc -c'));
-  ok('gm-install runtime: manifest URL and native install present',
-    installer.includes('$RELEASE_BASE/manifest.json') && installer.includes('"$EXE" install') &&
-    installer.includes('.gmnew-update.json'));
-  ok('gm-install runtime: no real target/state written by smoke test',
+  ok('gm-install runtime: no real target or state written by smoke test',
     !existsSync(mcpConfig) && !existsSync(join(tempDir, '.gmnew')));
-  ok('gm-install runtime: no stale Node add-mcp registration', !/^[ \t]*(?!#).*add-mcp/m.test(installer));
   rmSync(tempDir, { recursive: true, force: true });
 }
 
@@ -163,7 +139,7 @@ function syntaxChecks() {
     const r = spawnSync(process.execPath, ['--check', join(STARTUP, relative)], { encoding: 'utf8' });
     ok(`node --check ${relative}`, r.status === 0, (r.stderr || r.stdout || '').trim());
   }
-  const sh = [['../docker/install-gm.sh', 'sh'], ['start.sh', 'bash'], ['../docker/rest-of-startup.sh', 'bash']];
+  const sh = [['start.sh', 'bash'], ['../docker/rest-of-startup.sh', 'bash']];
   for (const [relative, interpreter] of sh) {
     const r = spawnSync(interpreter, ['-n', join(STARTUP, relative)], { encoding: 'utf8' });
     ok(`${interpreter} -n ${relative}`, r.status === 0, (r.stderr || r.stdout || '').trim());

@@ -1,12 +1,12 @@
 # gmweb rollout report
 
-Generated: 2026-11-26T14:45:28.926Z
+Generated: 2026-11-26T14:54:00.628Z
 ok: true
 
 ## State
 
-- gmweb HEAD: `b27fcfe75be9e4a79194f91b3df2bad3a7e0a10d` (dirty worktree)
-- gmweb vendored installer SHA256: `b965f69740e4c92a6c22370fbe905e0deaec223f56ecceb68cf1b1e3ad248af8`
+- gmweb HEAD: `f9a156985892331a19bc79d9d197b80f683b80fd` (dirty worktree)
+- release module SHA256: `740c41758282fbee4c50fbcb505013ca49161c8b71cb76e8fcf16397c5e30b52`
 - installer contract release-manifest; missing markers: `0`
 - active AgentGUI spec: `github:AnEntrypoint/agentgui#main`
 - offline post-restart: OFFLINE_PLAN_VALID
@@ -19,13 +19,13 @@ ok: true
 
 ## Gate counts
 
-- static-source: 63/63, exit=0, status=PASS
-- runtime-install: 37/37, exit=0, status=PASS
-- container-startup-path: 65/65, exit=0, status=PASS
+- static-source: 58/58, exit=0, status=PASS
+- runtime-install: 27/27, exit=0, status=PASS
+- container-startup-path: 59/59, exit=0, status=PASS
 - rollout-docs: 28/28, exit=0, status=PASS
 - post-restart-offline: 22/22, exit=0, status=OFFLINE_PLAN_VALID
 - post-restart-live: 22/22, exit=0, status=UNAVAILABLE
-- gm-release-contract: 9/9, exit=0, status=PASS
+- gm-release-contract: 15/15, exit=0, status=PASS
 - live-probe-selftest: 4/4, exit=0, status=SELFTEST
 - live-probe-fixtures: 16/16, exit=0, status=PASS
 - simulated-startup: 19/19, exit=0, status=PASS

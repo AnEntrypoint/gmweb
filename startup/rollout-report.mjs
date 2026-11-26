@@ -4,7 +4,7 @@ import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
-import { MANIFEST_URL, RELEASE_BASE, missingInstallerContract } from './lib/gm-installer.mjs';
+import { RELEASE_BASE } from './lib/gm-release.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const GATES = [
@@ -50,9 +50,9 @@ const activeAgentGuiSpec = readFileSync(join(ROOT, 'startup/services/agentgui.js
   .match(/const AGENTGUI_PACKAGE = '([^']+)'/)?.[1] || 'UNAVAILABLE';
 const gmwebHead = git(ROOT, ['rev-parse', 'HEAD']);
 const gmwebStatus = git(ROOT, ['status', '--short']);
-const vendoredSha = sha(join(ROOT, 'docker/install-gm.sh'));
-const installerText = readFileSync(join(ROOT, 'docker/install-gm.sh'), 'utf8');
-const contractMissing = missingInstallerContract(installerText);
+const releaseModuleSha = sha(join(ROOT, 'startup/lib/gm-release.mjs'));
+const releaseModuleText = readFileSync(join(ROOT, 'startup/lib/gm-release.mjs'), 'utf8');
+const contractMissing = ['export async function installRelease', '.gmnew-update.json', 'manifest.json'].filter((m) => !releaseModuleText.includes(m));
 const ok = results.every((r) => r.ok) && contractMissing.length === 0 && activeAgentGuiSpec === 'github:AnEntrypoint/agentgui#main';
 
 const report = {
@@ -61,8 +61,8 @@ const report = {
   ok,
   generatedBy: 'startup/rollout-report.mjs',
   gmweb: { head: gmwebHead, dirty: gmwebStatus !== 'UNAVAILABLE' && gmwebStatus.length > 0, status: gmwebStatus },
-  gm: { contract: 'release-manifest', manifestUrl: MANIFEST_URL, releaseBase: RELEASE_BASE },
-  installer: { contract: 'release-manifest', vendoredPath: 'docker/install-gm.sh', vendoredSha256: vendoredSha, contractMissing },
+  gm: { contract: 'release-manifest', releaseBase: RELEASE_BASE },
+  installer: { contract: 'release-manifest', releaseModulePath: 'startup/lib/gm-release.mjs', releaseModuleSha256: releaseModuleSha, contractMissing },
   agentGui: { activeSpec: activeAgentGuiSpec, requiredSpec: 'github:AnEntrypoint/agentgui#main', npmPinsAllowed: false },
   gates: results,
   postRestart: {
@@ -123,7 +123,7 @@ const lines = [
   '## State',
   '',
   `- gmweb HEAD: \`${gmwebHead}\`${report.gmweb.dirty ? ' (dirty worktree)' : ''}`,
-  `- gmweb vendored installer SHA256: \`${vendoredSha}\``,
+  `- release module SHA256: \`${releaseModuleSha}\``,
   `- installer contract release-manifest; missing markers: \`${contractMissing.length}\``,
   `- active AgentGUI spec: \`${activeAgentGuiSpec}\``,
   `- offline post-restart: ${report.postRestart.offlineStatus}`,

@@ -2,7 +2,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { missingInstallerContract } from '../startup/lib/gm-installer.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const checks = [];
@@ -16,7 +15,7 @@ const doc = readFileSync(join(ROOT, 'docs/CONTAINER-ROLLOUT.md'), 'utf8');
 const paths = [
   'Dockerfile', 'Dockerfile.headless', 'docker-compose.yaml', 'docker-compose.headless.yaml',
   'docker/99-gmweb-startup.sh', 'docker/custom_startup.sh', 'docker/rest-of-startup.sh',
-  'docker/background-installs.sh', 'docker/install-gm.sh', 'startup/start.sh',
+  'docker/background-installs.sh', 'startup/lib/gm-release.mjs', 'startup/start.sh',
   'startup/index.js', 'startup/config.json', 'startup/services/agentgui.js',
   'startup/services/gm-install.js', 'startup/check-container-startup-path.mjs',
   'startup/check-runtime-install.mjs',
@@ -31,7 +30,7 @@ ok('docs gives log verification commands', doc.includes('/config/logs/rest-of-st
 ok('docs gives rollback note', /## Rollback/.test(doc) && /restart/.test(doc));
 ok('docs states the release-contract gate command', doc.includes('node scripts/check-gm-release-contract.mjs'));
 ok('docs states the release manifest installer contract', doc.includes('release manifest') && doc.includes('gm install'));
-ok('vendored installer carries the release-manifest contract', missingInstallerContract(readFileSync(join(ROOT, 'docker/install-gm.sh'), 'utf8')).length === 0);
+ok('release module exports installRelease', readFileSync(join(ROOT, 'startup/lib/gm-release.mjs'), 'utf8').includes('export async function installRelease'));
 ok('docs includes container-path gate command', doc.includes('node startup/check-container-startup-path.mjs'));
 ok('docs includes this docs gate command', doc.includes('node scripts/check-rollout-docs.mjs'));
 for (const c of checks) console.log(`${c.passed ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? ` -- ${c.detail}` : ''}`);

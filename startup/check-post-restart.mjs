@@ -33,14 +33,14 @@ const rollout = file('docs/CONTAINER-ROLLOUT.md');
 const gmInstall = file('GM_INSTALL.md');
 const containerDoc = file('docs/CONTAINER-ROLLOUT.md');
 const agentgui = file('startup/services/agentgui.js');
-const installer = file('docker/install-gm.sh');
+const installer = file('startup/lib/gm-release.mjs');
 const rest = file('docker/rest-of-startup.sh');
 
 ok('mode is offline by default unless --live is explicit', MODE === 'offline' || MODE_ARG === '--live');
 ok('post-restart doc has exact rollout command', post.includes('docker compose restart gmweb'));
 ok('post-restart doc has headless rollout command', post.includes('docker compose -f docker-compose.headless.yaml restart gmweb-headless'));
 ok('offline plan references real service file', post.includes('/opt/gmweb-startup/services/agentgui.js') && existsSync(join(ROOT, 'startup/services/agentgui.js')));
-ok('offline plan references real installer source', post.includes('/opt/gmweb-startup/install-gm.sh') && existsSync(join(ROOT, 'docker/install-gm.sh')));
+ok('offline plan references real installer source', post.includes('/opt/gmweb-startup/lib/gm-release.mjs') && existsSync(join(ROOT, 'startup/lib/gm-release.mjs')));
 ok('offline plan has active GitHub spec grep', post.includes(`grep -n "${GITHUB_SPEC}" /opt/gmweb-startup/services/agentgui.js`) && agentgui.includes(GITHUB_SPEC));
 ok('offline plan has npm-pin deny grep', post.includes('agentgui@1.0.1126') && post.includes('agentgui@latest'));
 ok('offline plan has STARTUP_REF/log checks', post.includes('STARTUP_REF') && post.includes('/config/logs/rest-of-startup.log') && rest.includes('STARTUP_REF="${STARTUP_REF:-main}"'));
@@ -48,7 +48,7 @@ ok('offline plan has supervisor health/log paths', post.includes('/config/logs/s
 ok('offline plan has live AgentGUI health endpoint', post.includes('/gm/api/agents'));
 ok('offline plan has release-contract command', post.includes('node scripts/check-gm-release-contract.mjs'));
 ok('release-contract gate exists', existsSync(join(ROOT, 'scripts/check-gm-release-contract.mjs')));
-ok('installer contains canonical manifest/sha/version markers', installer.includes('manifest.json') && installer.includes('sha256sum') && installer.includes('"version":"%s"'));
+ok('release module contains manifest, sha256 and state markers', installer.includes('manifest.json') && installer.includes("createHash('sha256')") && installer.includes('.gmnew-update.json'));
 ok('rollout doc links POST-RESTART', rollout.includes('docs/POST-RESTART.md') || rollout.includes('POST-RESTART.md'));
 ok('GM_INSTALL links POST-RESTART', gmInstall.includes('POST-RESTART.md'));
 ok('offline plan has bounded timeout evidence', post.includes('GMWEB_POST_RESTART_TIMEOUT_MS') && TIMEOUT_MS <= 3000);
@@ -56,7 +56,7 @@ ok('offline plan has no secrets or signed URLs', !/gh[pousr]_[A-Za-z0-9]{20,}|gi
 ok('offline plan has no publish/commit command', !/\b(git push|git commit|docker push|npm publish|gh release create)\b/.test(post.replace(/do not .*/gi, '')));
 ok('offline plan forbids restart inside checker', post.includes('never start/restart') || post.includes('does not restart'));
 ok('offline plan documents UNAVAILABLE', post.includes('UNAVAILABLE'));
-ok('container rollout doc covers fetched runtime paths', containerDoc.includes('/opt/gmweb-startup/services/agentgui.js') && containerDoc.includes('/opt/gmweb-startup/install-gm.sh'));
+ok('container rollout doc covers fetched runtime paths', containerDoc.includes('/opt/gmweb-startup/services/agentgui.js') && containerDoc.includes('/opt/gmweb-startup/lib/gm-release.mjs'));
 
 if (MODE === 'offline') {
   ok('offline mode performs no HTTP/log/container probes', true, 'static command validation only');

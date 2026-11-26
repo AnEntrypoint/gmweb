@@ -14,7 +14,6 @@ This document records the exact Docker/startup path validated by `startup/check-
 | `docker/nginx-sites-enabled-default` | `/custom-cont-init.d/nginx-sites-enabled-default` |
 | `docker/rest-of-startup.sh` | `/custom-cont-init.d/rest-of-startup.sh` |
 | `docker/background-installs.sh` | `/custom-cont-init.d/background-installs.sh` |
-| `docker/install-gm.sh` | `/custom-cont-init.d/install-gm.sh` (fallback copy; the active service uses the fetched copy below) |
 
 `docker/99-gmweb-startup.sh` executes the baked `custom_startup.sh`, which prepares nginx and spawns `rest-of-startup.sh` with `nohup`. Compose files only select the Dockerfile and environment/volumes; neither pins `STARTUP_REF`.
 
@@ -30,9 +29,9 @@ It copies:
 | `startup/services/agentgui.js` | `/opt/gmweb-startup/services/agentgui.js` |
 | `startup/services/gm-install.js` | `/opt/gmweb-startup/services/gm-install.js` |
 | `startup/check-startup-sources.mjs`, `startup/check-runtime-install.mjs`, `startup/check-container-startup-path.mjs` | `/opt/gmweb-startup/check-*.mjs` |
-| `docker/install-gm.sh` | `/opt/gmweb-startup/install-gm.sh` |
+| `startup/lib/gm-release.mjs` | `/opt/gmweb-startup/lib/gm-release.mjs` |
 
-`startup/start.sh` launches `/opt/gmweb-startup/index.js`. `startup/index.js` loads `services/agentgui.js` and `services/gm-install.js`; `startup/config.json` enables both. `gm-install.js` resolves `../install-gm.sh`, i.e. the freshly fetched `/opt/gmweb-startup/install-gm.sh`, not the baked `/custom-cont-init.d/install-gm.sh`.
+`startup/start.sh` launches `/opt/gmweb-startup/index.js`. `startup/index.js` loads `services/agentgui.js` and `services/gm-install.js`; `startup/config.json` enables both. `gm-install.js` imports `../lib/gm-release.mjs`, i.e. the freshly fetched `/opt/gmweb-startup/lib/gm-release.mjs`. No baked installer copy exists.
 
 ## Why restart is required
 
@@ -61,7 +60,7 @@ grep -n "github:AnEntrypoint/agentgui#main" /opt/gmweb-startup/services/agentgui
 grep -n "spawnAgentGui(npxBin, \['-y', AGENTGUI_PACKAGE\]" /opt/gmweb-startup/services/agentgui.js
 grep -n "STARTUP_REF" /config/logs/rest-of-startup.log
 grep -n "AUTO GM INSTALL source=" /config/logs/supervisor.log /config/logs/gm-install.log
-sha256sum /opt/gmweb-startup/install-gm.sh
+sha256sum /opt/gmweb-startup/lib/gm-release.mjs
 ```
 
 From the repository, verify the installer against the live release manifest:
@@ -74,7 +73,7 @@ Every check must pass. A live `npx` AgentGUI command should name `github:AnEntry
 
 ## Rollback
 
-Revert the changed repository files on `main` (or the deployment's `STARTUP_REF`), then repeat the same container restart. The next boot re-fetches that revision and replaces `/opt/gmweb-startup/` with its `startup/` tree and `docker/install-gm.sh`. No persistent gm install or MCP state is overwritten by the deterministic checks; rollback of a real installed build is owned by gm's own versioned `~/.gmnew/versions` layout.
+Revert the changed repository files on `main` (or the deployment's `STARTUP_REF`), then repeat the same container restart. The next boot re-fetches that revision and replaces `/opt/gmweb-startup/` with its `startup/` tree, including `startup/lib/gm-release.mjs`. No persistent gm install or MCP state is overwritten by the deterministic checks; rollback of a real installed build is owned by gm's own versioned `~/.gmnew/versions` layout.
 
 ## Validation gates
 
@@ -133,7 +132,7 @@ npm run simulate:startup
 node startup/check-simulated-startup.mjs
 ```
 
-`startup/simulate-container-startup.mjs` creates an OS temp workspace, copies the exact `startup/` and `docker/install-gm.sh` files into fetched/runtime trees, puts argv-only mock `curl`, `git`, `npx`, `bunx`, and `sh` binaries first on `PATH`, and imports the real `agentgui.js` and `gm-install.js` modules. It sets `GMNEW_SKIP_REGISTER=1`, `GMWEB_PROBE_TIMEOUT_MS=1200`, `GMWEB_AGENTGUI_SMOKE_TEST=1`, and `GM_INSTALL_DRY_RUN=1`. Dependency sorting puts `gm-install` and `agentgui` in the first parallel group; supervisor readiness is emitted before detached installer resolution.
+`startup/simulate-container-startup.mjs` creates an OS temp workspace, copies the exact `startup/` files into fetched/runtime trees, puts argv-only mock `curl`, `git`, `npx`, `bunx`, and `sh` binaries first on `PATH`, and imports the real `agentgui.js` and `gm-install.js` modules. It sets `GMNEW_SKIP_REGISTER=1`, `GMWEB_PROBE_TIMEOUT_MS=1200`, `GMWEB_AGENTGUI_SMOKE_TEST=1`, and `GM_INSTALL_DRY_RUN=1`. Dependency sorting puts `gm-install` and `agentgui` in the first parallel group; supervisor readiness is emitted before detached installer resolution.
 
 Output artifact: `docs/SIMULATED_STARTUP_OUTPUT.txt` contains the exact command, exit code, status, and bounded output. This is a simulation: unlike the offline post-restart plan it exercises real modules in a temp tree; unlike the explicit `npm run probe:post-restart -- --url ... --log ...` live probe it never contacts a deployment. It never restarts production.
 
