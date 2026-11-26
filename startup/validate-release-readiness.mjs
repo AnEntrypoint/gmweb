@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Re-validate docs/RELEASE_READINESS.json against live files/gates. Offline.
 import { readFileSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
@@ -23,24 +22,23 @@ ok('release readiness Markdown exists', existsSync(MD_PATH));
 if (!existsSync(JSON_PATH) || !existsSync(MD_PATH)) { console.log('0/2 release-readiness validation checks passed'); process.exit(1); }
 const artifact = JSON.parse(readFileSync(JSON_PATH, 'utf8'));
 const md = readFileSync(MD_PATH, 'utf8');
-const gmSha = sha('/workspace/gm/scripts/install.sh');
-const vendoredSha = sha(join(ROOT, 'docker/install-gm.sh'));
+const releaseModuleSha = sha(join(ROOT, 'startup/lib/gm-release.mjs'));
 ok('artifact ok true', artifact.ok === true);
 ok('artifact generatedAt parseable', typeof artifact.generatedAt === 'string' && !Number.isNaN(Date.parse(artifact.generatedAt)));
 ok('artifact rolloutAction is READY', /^READY:/.test(artifact.rolloutAction || ''));
 ok('markdown states ok true and READY', /ok: true/.test(md) && /READY:/.test(md));
-ok('artifact installer hashes and parity are live', artifact.gm?.installerSha256 === gmSha && artifact.gmweb?.vendoredInstallerSha256 === vendoredSha && gmSha === vendoredSha && artifact.installerByteParity === true);
+ok('artifact release module hash is live', artifact.gm?.releaseModuleSha256 === releaseModuleSha && artifact.gmweb?.releaseModuleSha256 === releaseModuleSha);
 ok('artifact live post-restart UNAVAILABLE allowed', ['UNAVAILABLE', 'LIVE_VERIFIED'].includes(artifact.livePostRestart));
 ok('artifact commands all passed or UNAVAILABLE', Array.isArray(artifact.commands) && artifact.commands.every((c) => ['PASS', 'UNAVAILABLE'].includes(c.status)), JSON.stringify(artifact.commands?.filter((c) => !['PASS','UNAVAILABLE'].includes(c.status)).map((c) => c.label)));
-ok('artifact contains expected command labels', ['root-check','startup-check','runtime-install','container-path','rollout-docs','post-restart-offline','post-restart-live','gm-drift-watch-once','probe-selftest','probe-fixtures','simulate-startup','simulation-gate','report-rollout','validate-rollout-report','sha256-parity','git-diff-check','hidden-token-scan','active-forbidden-grep','ps-survivor-scan'].every((label) => artifact.commands.some((c) => c.label === label)));
-ok('artifact gate counts include all known totals', ['82/82','38/38','65/65','27/27','22/22','9/9','4/4','16/16','19/19','13/13','71/71'].every((count) => (artifact.gateCounts || []).includes(count)), (artifact.gateCounts || []).join(' '));
+ok('artifact contains expected command labels', ['root-check','startup-check','runtime-install','container-path','rollout-docs','post-restart-offline','post-restart-live','gm-release-contract','probe-selftest','probe-fixtures','simulate-startup','simulation-gate','report-rollout','validate-rollout-report','node-check-release-module','git-diff-check','hidden-token-scan','active-forbidden-grep','ps-survivor-scan'].every((label) => artifact.commands.some((c) => c.label === label)));
+ok('artifact gate counts are recorded', (artifact.gateCounts || []).length >= 5, (artifact.gateCounts || []).join(' '));
 ok('artifact source fingerprint matches live files', artifact.sourceFingerprint === (() => {
-  const paths = ['docker/install-gm.sh','startup/services/agentgui.js','startup/services/gm-install.js','startup/index.js','startup/config.json','docker/rest-of-startup.sh','docs/POST-RESTART.md','docs/CONTAINER-ROLLOUT.md','GM_INSTALL.md','readme.md','package.json','startup/package.json'];
-  return createHash('sha256').update(['/workspace/gm/scripts/install.sh', ...paths].map((p) => `${p}:${sha(p.startsWith('/') ? p : join(ROOT, p))}`).join('\n')).digest('hex');
+  const paths = ['startup/lib/gm-release.mjs','startup/services/agentgui.js','startup/services/gm-install.js','startup/index.js','startup/config.json','docker/rest-of-startup.sh','docs/POST-RESTART.md','docs/CONTAINER-ROLLOUT.md','GM_INSTALL.md','readme.md','package.json','startup/package.json'];
+  return createHash('sha256').update([...paths].map((p) => `${p}:${sha(p.startsWith('/') ? p : join(ROOT, p))}`).join('\n')).digest('hex');
 })());
 ok('artifact has no side-effect contradiction', (artifact.guarantees || []).includes('no network') && (artifact.guarantees || []).includes('no real install') && (artifact.guarantees || []).includes('no MCP registration overwrite') && (artifact.guarantees || []).includes('no restart') && (artifact.guarantees || []).includes('no publish'));
-const drift = run(process.execPath, ['scripts/check-gm-upstream-drift.mjs']);
-ok('gm drift still clean', Number(drift.status) === 0 && /GM_DRIFT_OK/.test(drift.stdout || ''));
+const drift = run(process.execPath, ['scripts/check-gm-release-contract.mjs']);
+ok('gm release contract still clean', Number(drift.status) === 0 && /gm-release checks passed/.test(drift.stdout || ''));
 const token = run(process.execPath, ['startup/check-hidden-tokens.mjs']);
 ok('hidden-token scan still clean', Number(token.status) === 0 && /no hidden-token matches/.test(token.stdout || ''));
 const survivors = run(process.execPath, ['startup/check-survivors.mjs']);

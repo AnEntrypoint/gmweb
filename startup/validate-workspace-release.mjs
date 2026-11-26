@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Deterministic validator for docs/WORKSPACE_RELEASE.json. Offline/read-only.
 import { existsSync, readFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
@@ -9,7 +8,7 @@ import { spawnSync } from 'child_process';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_PATH = join(ROOT, 'docs/WORKSPACE_RELEASE.json');
 const MD_PATH = join(ROOT, 'docs/WORKSPACE_RELEASE.md');
-const GM_INSTALLER = process.env.GM_SOURCE || '/workspace/gm/scripts/install.sh';
+const GM_INSTALLER = join(ROOT, 'startup/lib/gm-release.mjs');
 const checks = [];
 const failures = [];
 function ok(name, condition, detail = '') {
@@ -50,7 +49,7 @@ const expectedFingerprint = createHash('sha256').update(JSON.stringify({
   rows: (report.artifacts || []).map((a) => [a.path, existsSync(a.path), sha(a.path)]),
 })).digest('hex');
 ok('source fingerprint matches live peer hashes', report.sourceFingerprint === expectedFingerprint, `${report.sourceFingerprint} vs ${expectedFingerprint}`);
-ok('gm installer hash matches report', report.gm?.installerSha256 === sha(GM_INSTALLER));
+ok('release module hash matches report', report.gm?.releaseModuleSha256 === sha(GM_INSTALLER));
 ok('gmweb release readiness still ok', readJson(join(ROOT, 'docs/RELEASE_READINESS.json'))?.ok === true);
 ok('rollout report still schema 4 or higher', (readJson(join(ROOT, 'docs/ROLLOUT_REPORT.json'))?.schema || 0) >= 4);
 
@@ -60,8 +59,8 @@ const survivor = run(process.execPath, ['startup/check-survivors.mjs']);
 ok('no survivor processes', Number(survivor.status) === 0);
 const grep = run('grep', ['-RInE', 'agentgui@1\\.0\\.1126|agentgui@latest|bunx.*agentgui@|npx -y agentgui', 'startup', 'docker', 'Dockerfile', 'Dockerfile.headless', '--exclude=check-*.mjs', '--exclude=validate-*.mjs', '--exclude=rollout-report.mjs', '--exclude=live-post-restart-probe.mjs', '--exclude=gm-install.log']);
 ok('active forbidden grep has no matches', Number(grep.status) === 1, `exit=${grep.status}`);
-const drift = run(process.execPath, ['scripts/check-gm-upstream-drift.mjs']);
-ok('gm installer drift remains clean', Number(drift.status) === 0 && /GM_DRIFT_OK/.test(drift.stdout || ''));
+const drift = run(process.execPath, ['scripts/check-gm-release-contract.mjs']);
+ok('gm release contract remains clean', Number(drift.status) === 0 && /gm-release checks passed/.test(drift.stdout || ''));
 
 for (const c of checks) console.log(`${c.passed ? 'PASS' : 'FAIL'} ${c.name}${c.detail ? ` -- ${c.detail}` : ''}`);
 console.log(`\n${checks.length - failures.length}/${checks.length} workspace-release validation checks passed`);

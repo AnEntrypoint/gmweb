@@ -18,7 +18,7 @@ PASS dependency sort groups real gm-install and agentgui services -- GROUPS [["g
 PASS gm-install dry run is non-blocking with the release base
 PASS AgentGUI service definition loaded from temp tree
 PASS AgentGUI bounded service start exits 0 -- exit=0
-PASS AgentGUI constructs npx -y github spec -- AGENTGUI_SPAWN {"bin":"/config/tmp/gmweb-simulated-startup-QNeTEt/mock-bin/npx","args":["-y","github:AnEntrypoint/agentgui#main"],"detached":true}
+PASS AgentGUI constructs npx -y github spec -- AGENTGUI_SPAWN {"bin":"/config/tmp/gmweb-simulated-startup-I9ED65/mock-bin/npx","args":["-y","github:AnEntrypoint/agentgui#main"],"detached":true}
 PASS AgentGUI smoke test suppresses setup/network commands
 PASS mock npx accepts exact github argv -- exit=0
 PASS mock argv log records exact npx call
@@ -26,7 +26,7 @@ PASS no network command reached real curl/git/npm
 PASS no real ~/.gmnew/current target created
 PASS no MCP registration file created
 PASS simulation output is secret-free
-PASS temporary workspace cleaned -- /config/tmp/gmweb-simulated-startup-QNeTEt
+PASS temporary workspace cleaned -- /config/tmp/gmweb-simulated-startup-I9ED65
 
 19/19 simulated-startup checks passed
 SIMULATED_STARTUP_STATUS=PASS timeout_ms=8000 tempDirHandling=removed noNetwork=true noMCP=true noInstall=true noSurvivors=true

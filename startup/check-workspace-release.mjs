@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Read-only cross-workspace release context. Never writes peer files, never
-// restarts containers, never contacts network, installs, registers, or publishes.
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { dirname, join, resolve } from 'path';
@@ -16,7 +14,7 @@ const INTERVAL_MS = Math.min(60000, Math.max(1000, Number(process.env.GMWEB_WORK
 const DURATION_MS = once ? 0 : Math.min(600000, Math.max(INTERVAL_MS, Number(process.env.GMWEB_WORKSPACE_WATCH_DURATION_MS || 600000)));
 const JSON_OUT = join(ROOT, 'docs/WORKSPACE_RELEASE.json');
 const MD_OUT = join(ROOT, 'docs/WORKSPACE_RELEASE.md');
-const GM_INSTALLER = process.env.GM_SOURCE || '/workspace/gm/scripts/install.sh';
+const GM_INSTALLER = join(ROOT, 'startup/lib/gm-release.mjs');
 
 function sha(path) { return existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : null; }
 function json(path) {
@@ -125,8 +123,6 @@ function build() {
     gmInstaller: sha(GM_INSTALLER),
     rows: artifacts.map((a) => [a.path, a.present, a.sha256]),
   })).digest('hex');
-  const gmHeadRun = spawnSync('git', ['-C', '/workspace/gm', 'rev-parse', 'HEAD'], { encoding: 'utf8' });
-  const gmStatusRun = spawnSync('git', ['-C', '/workspace/gm', 'status', '--short'], { encoding: 'utf8' });
   const report = {
     schema: 1,
     generatedAt: new Date().toISOString(),
@@ -139,7 +135,7 @@ function build() {
       bitvoice: bitvoiceOk ? 'PASS_OR_FALLBACK' : 'BLOCKING',
     },
     decision: ok ? 'WORKSPACE_CONTEXT_OK: gmweb release readiness remains READY; peers are reported but not modified' : 'BLOCKED: present peer artifact is red or inconsistent',
-    gm: { head: gmHeadRun.status === 0 ? gmHeadRun.stdout.trim() : 'UNAVAILABLE', dirty: gmStatusRun.status === 0 && gmStatusRun.stdout.trim().length > 0, installerSha256: sha(GM_INSTALLER) },
+    gm: { contract: 'release-manifest', releaseModule: 'startup/lib/gm-release.mjs', releaseModuleSha256: sha(GM_INSTALLER) },
     artifacts,
     pending: artifacts.filter((a) => a.status === 'PENDING').map((a) => a.name),
     unavailable: artifacts.filter((a) => a.status === 'UNAVAILABLE').map((a) => a.name),

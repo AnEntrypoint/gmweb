@@ -1,12 +1,12 @@
 {
   "schema": 4,
-  "generatedAt": "2026-11-26T14:54:00.628Z",
+  "generatedAt": "2026-11-26T15:21:58.837Z",
   "ok": true,
   "generatedBy": "startup/rollout-report.mjs",
   "gmweb": {
-    "head": "f9a156985892331a19bc79d9d197b80f683b80fd",
+    "head": "391f90e844916087b366387514fa26085a1c075d",
     "dirty": true,
-    "status": "M AGENTS.md\n M Dockerfile\n M Dockerfile.headless\n M GM_INSTALL.md\nD  docker/install-gm.sh\n M docker/rest-of-startup.sh\n M docs/CONTAINER-ROLLOUT.md\n M docs/POST-RESTART.md\n M docs/ROLLOUT_REPORT.json\n M docs/ROLLOUT_REPORT.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M scripts/check-gm-release-contract.mjs\n M scripts/check-rollout-docs.mjs\n M startup/check-container-startup-path.mjs\n M startup/check-post-restart.mjs\n M startup/check-runtime-install.mjs\n M startup/check-simulated-startup.mjs\n M startup/check-startup-sources.mjs\nD  startup/lib/gm-installer.mjs\n M startup/rollout-report.mjs\n M startup/services/gm-install.js\n M startup/simulate-container-startup.mjs\n M startup/validate-rollout-report.mjs\n?? docs/agentgui-terminal-handoff.md\n?? startup/lib/gm-release.mjs"
+    "status": "M docs/RELEASE_READINESS.json\n M docs/RELEASE_READINESS.md\n M docs/ROLLOUT_REPORT.json\n M docs/ROLLOUT_REPORT.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M startup/check-release-readiness.mjs\n M startup/check-survivors.mjs\n M startup/check-workspace-release.mjs\n M startup/validate-release-readiness.mjs\n M startup/validate-workspace-release.mjs\n?? docs/agentgui-terminal-handoff.md\n?? startup/check-release-tools.mjs"
   },
   "gm": {
     "contract": "release-manifest",

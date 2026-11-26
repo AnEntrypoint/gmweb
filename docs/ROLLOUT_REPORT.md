@@ -1,11 +1,11 @@
 # gmweb rollout report
 
-Generated: 2026-11-26T14:54:00.628Z
+Generated: 2026-11-26T15:21:58.837Z
 ok: true
 
 ## State
 
-- gmweb HEAD: `f9a156985892331a19bc79d9d197b80f683b80fd` (dirty worktree)
+- gmweb HEAD: `391f90e844916087b366387514fa26085a1c075d` (dirty worktree)
 - release module SHA256: `740c41758282fbee4c50fbcb505013ca49161c8b71cb76e8fcf16397c5e30b52`
 - installer contract release-manifest; missing markers: `0`
 - active AgentGUI spec: `github:AnEntrypoint/agentgui#main`

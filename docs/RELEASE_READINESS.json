@@ -1,33 +1,31 @@
 {
   "schema": 1,
-  "generatedAt": "2026-11-11T11:47:54.810Z",
+  "generatedAt": "2026-11-26T15:22:15.613Z",
   "ok": true,
   "tool": "startup/check-release-readiness.mjs",
-  "sourceFingerprint": "7397241c7dabee04cf3ed190b4be4e2e741d3137d2fa0fc34c8cb075a8f753fe",
+  "sourceFingerprint": "d7ef802068ba5b004244973dd34db23d4e24757383942adc4812080df32e739d",
   "gm": {
-    "head": "f6a655ded929762414377b686dc07df2312f37bf",
-    "dirty": false,
-    "status": "",
-    "installerSha256": "18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e"
+    "contract": "release-manifest",
+    "releaseModule": "startup/lib/gm-release.mjs",
+    "releaseModuleSha256": "740c41758282fbee4c50fbcb505013ca49161c8b71cb76e8fcf16397c5e30b52"
   },
   "gmweb": {
-    "head": "6b646abcd39acc89b0bc38958abdb61a8ef96020",
+    "head": "391f90e844916087b366387514fa26085a1c075d",
     "dirty": true,
-    "status": "M GM_INSTALL.md\n M docs/CONTAINER-ROLLOUT.md\n M docs/POST-RESTART.md\n M docs/ROLLOUT_REPORT.json\n M docs/ROLLOUT_REPORT.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M package.json\n M readme.md\n M startup/check-release-readiness.mjs\n M startup/package.json\n M startup/rollout-report.mjs\n M startup/validate-rollout-report.mjs\n?? docs/RELEASE_READINESS.json\n?? docs/RELEASE_READINESS.md\n?? startup/check-hidden-tokens.mjs\n?? startup/check-survivors.mjs\n?? startup/validate-release-readiness.mjs",
-    "vendoredInstallerSha256": "18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e"
+    "status": "M docs/RELEASE_READINESS.json\n M docs/RELEASE_READINESS.md\n M docs/ROLLOUT_REPORT.json\n M docs/ROLLOUT_REPORT.md\n M docs/SIMULATED_STARTUP_OUTPUT.txt\n M startup/check-release-readiness.mjs\n M startup/check-survivors.mjs\n M startup/check-workspace-release.mjs\n M startup/validate-release-readiness.mjs\n M startup/validate-workspace-release.mjs\n?? docs/agentgui-terminal-handoff.md\n?? startup/check-release-tools.mjs",
+    "releaseModuleSha256": "740c41758282fbee4c50fbcb505013ca49161c8b71cb76e8fcf16397c5e30b52"
   },
-  "installerByteParity": true,
   "gateCounts": [
-    "82/82",
-    "71/71",
-    "65/65",
-    "38/38",
+    "58/58",
     "27/27",
+    "59/59",
+    "28/28",
     "22/22",
-    "19/19",
+    "15/15",
+    "75/75",
     "16/16",
+    "19/19",
     "13/13",
-    "9/9",
     "4/4"
   ],
   "commands": [
@@ -38,15 +36,18 @@
       "expectedExit": 0,
       "status": "PASS",
       "counts": [
-        "82/82",
-        "38/38",
-        "65/65",
+        "58/58",
         "27/27",
+        "59/59",
+        "28/28",
         "22/22",
-        "9/9",
-        "19/19"
+        "15/15",
+        "75/75",
+        "16/16",
+        "19/19",
+        "13/13"
       ],
-      "outputTail": " | npm notice run check | npm notice run node startup/check-startup-sources.mjs && node startup/check-runtime-install.mjs && node startup/check-container-startup-path.mjs && node scripts/check-rollout-docs.mjs && node startup/check-post-restart.mjs --offline && node scripts/check-gm-upstream-drift.mjs && node startup/validate-rollout-report.mjs && node startup/check-live-probe-fixtures.mjs && node startup/check-simulated-startup.mjs"
+      "outputTail": " | 13/13 simulated-startup gate checks passed | SIMULATED_STARTUP_GATE=PASS output=docs/SIMULATED_STARTUP_OUTPUT.txt"
     },
     {
       "label": "startup-check",
@@ -55,52 +56,55 @@
       "expectedExit": 0,
       "status": "PASS",
       "counts": [
-        "82/82",
-        "38/38",
-        "65/65",
+        "58/58",
         "27/27",
+        "59/59",
+        "28/28",
         "22/22",
-        "9/9",
-        "19/19"
+        "15/15",
+        "75/75",
+        "16/16",
+        "19/19",
+        "13/13"
       ],
-      "outputTail": " | npm notice run gmweb-startup@1.0.0 check | npm notice run node check-startup-sources.mjs && node check-runtime-install.mjs && node check-container-startup-path.mjs && node ../scripts/check-rollout-docs.mjs && node check-post-restart.mjs --offline && node ../scripts/check-gm-upstream-drift.mjs && node validate-rollout-report.mjs && node check-live-probe-fixtures.mjs && node check-simulated-startup.mjs"
+      "outputTail": " | 13/13 simulated-startup gate checks passed | SIMULATED_STARTUP_GATE=PASS output=docs/SIMULATED_STARTUP_OUTPUT.txt"
     },
     {
       "label": "runtime-install",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-runtime-install.mjs",
-      "exitCode": 0,
-      "expectedExit": 0,
-      "status": "PASS",
-      "counts": [
-        "38/38"
-      ],
-      "outputTail": "PASS runtime smoke: no test service or install command survives |  | 38/38 runtime checks passed"
-    },
-    {
-      "label": "container-path",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-container-startup-path.mjs",
-      "exitCode": 0,
-      "expectedExit": 0,
-      "status": "PASS",
-      "counts": [
-        "65/65"
-      ],
-      "outputTail": "PASS bash -n ../startup.sh |  | 65/65 container-path checks passed"
-    },
-    {
-      "label": "rollout-docs",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node scripts/check-rollout-docs.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-runtime-install.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
       "counts": [
         "27/27"
       ],
-      "outputTail": "PASS docs includes this docs gate command |  | 27/27 rollout-docs checks passed"
+      "outputTail": "PASS runtime smoke: no test service or install command survives |  | 27/27 runtime checks passed"
+    },
+    {
+      "label": "container-path",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-container-startup-path.mjs",
+      "exitCode": 0,
+      "expectedExit": 0,
+      "status": "PASS",
+      "counts": [
+        "59/59"
+      ],
+      "outputTail": "PASS bash -n ../startup.sh |  | 59/59 container-path checks passed"
+    },
+    {
+      "label": "rollout-docs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node scripts/check-rollout-docs.mjs",
+      "exitCode": 0,
+      "expectedExit": 0,
+      "status": "PASS",
+      "counts": [
+        "28/28"
+      ],
+      "outputTail": "PASS docs includes this docs gate command |  | 28/28 rollout-docs checks passed"
     },
     {
       "label": "post-restart-offline",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-post-restart.mjs --offline",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-post-restart.mjs --offline",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
@@ -111,7 +115,7 @@
     },
     {
       "label": "post-restart-live",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-post-restart.mjs --live",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-post-restart.mjs --live",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "UNAVAILABLE",
@@ -121,13 +125,15 @@
       "outputTail": "PASS live probe was bounded and read-only -- 1200ms, GET only |  | 22/22 post-restart checks passed; STATUS=UNAVAILABLE"
     },
     {
-      "label": "gm-drift-watch-once",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node scripts/check-gm-upstream-drift.mjs --watch --once",
+      "label": "gm-release-contract",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node scripts/check-gm-release-contract.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
-      "counts": [],
-      "outputTail": "WATCH_RESULT once=true iterations=1 interval_ms=15000 duration_ms=0 gm_sha=18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e drift_exit=0 action=NONE | WATCH_GUARANTEE no files copied; no gm/gmweb source modified; no install/registration/restart/publish"
+      "counts": [
+        "15/15"
+      ],
+      "outputTail": "PASS size mismatch refuses the install |  | 15/15 gm-release checks passed"
     },
     {
       "label": "probe-selftest",
@@ -135,16 +141,20 @@
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
-      "counts": [],
-      "outputTail": " | npm notice run probe:post-restart | npm notice run node startup/live-post-restart-probe.mjs"
+      "counts": [
+        "4/4"
+      ],
+      "outputTail": "PROBE_EVIDENCE fixtures=/config/gmweb/startup/fixtures/post-restart | timeout_ms=1200 | healthy=PASS:exit0 | stale-npm-pin=FAIL:exit0 | unreachable=UNAVAILABLE:exit0 | PROBE_CHECKS 4/4 | STATUS=SELFTEST"
     },
     {
       "label": "probe-fixtures",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-live-probe-fixtures.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-live-probe-fixtures.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
-      "counts": [],
+      "counts": [
+        "16/16"
+      ],
       "outputTail": "PASS probe performs no writes/restarts/installs/registration |  | 16/16 live-probe fixture checks passed"
     },
     {
@@ -156,16 +166,17 @@
       "counts": [
         "19/19"
       ],
-      "outputTail": " | npm notice run simulate:startup | npm notice run node startup/simulate-container-startup.mjs"
+      "outputTail": " | 19/19 simulated-startup checks passed | SIMULATED_STARTUP_STATUS=PASS timeout_ms=8000 tempDirHandling=removed noNetwork=true noMCP=true noInstall=true noSurvivors=true"
     },
     {
       "label": "simulation-gate",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-simulated-startup.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-simulated-startup.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
       "counts": [
-        "19/19"
+        "19/19",
+        "13/13"
       ],
       "outputTail": " | 13/13 simulated-startup gate checks passed | SIMULATED_STARTUP_GATE=PASS output=docs/SIMULATED_STARTUP_OUTPUT.txt"
     },
@@ -176,7 +187,7 @@
       "expectedExit": 0,
       "status": "PASS",
       "counts": [],
-      "outputTail": " | npm notice run report:rollout | npm notice run node startup/rollout-report.mjs"
+      "outputTail": "> node startup/rollout-report.mjs |  | ROLLOUT_REPORT ok=true json=docs/ROLLOUT_REPORT.json md=docs/ROLLOUT_REPORT.md gates=static-source:58/58 runtime-install:27/27 container-startup-path:59/59 rollout-docs:28/28 post-restart-offline:22/22 post-restart-live:22/22 gm-release-contract:15/15 live-probe-selftest:4/4 live-probe-fixtures:16/16 simulated-startup:19/19 simulated-startup-gate:13/13"
     },
     {
       "label": "validate-rollout-report",
@@ -184,21 +195,14 @@
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
-      "counts": [],
-      "outputTail": " | npm notice run validate:rollout-report | npm notice run node startup/validate-rollout-report.mjs"
-    },
-    {
-      "label": "sha256-parity",
-      "command": "sha256sum docker/install-gm.sh /workspace/gm/scripts/install.sh",
-      "exitCode": 0,
-      "expectedExit": 0,
-      "status": "PASS",
-      "counts": [],
-      "outputTail": "18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e  docker/install-gm.sh | 18318fed9c32d6625d7512e45a3c92278597745ba26cb98cd60ae5fc56e3d62e  /workspace/gm/scripts/install.sh"
+      "counts": [
+        "75/75"
+      ],
+      "outputTail": " | 75/75 rollout-report validation checks passed | ROLLOUT_REPORT_VALID ok=true path=docs/ROLLOUT_REPORT.json"
     },
     {
       "label": "node-check-js",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node --check startup/check-release-readiness.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node --check startup/check-release-readiness.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
@@ -224,8 +228,8 @@
       "outputTail": ""
     },
     {
-      "label": "sh-n-installer",
-      "command": "sh -n docker/install-gm.sh",
+      "label": "node-check-release-module",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node --check startup/lib/gm-release.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
@@ -243,7 +247,7 @@
     },
     {
       "label": "hidden-token-scan",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-hidden-tokens.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-hidden-tokens.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
@@ -261,7 +265,7 @@
     },
     {
       "label": "ps-survivor-scan",
-      "command": "/data/cache/node/node-v24.22.0-linux-x64/bin/node startup/check-survivors.mjs",
+      "command": "/config/nvm/versions/node/v24.14.1/bin/node startup/check-survivors.mjs",
       "exitCode": 0,
       "expectedExit": 0,
       "status": "PASS",
