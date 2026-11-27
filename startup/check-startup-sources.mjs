@@ -100,7 +100,6 @@ const secretTargets = [
   'startup/services/agentgui.js', 'startup/services/gm-install.js', 'startup/check-runtime-install.mjs', 'startup/index.js',
   'startup/config.json', 'startup/lib/gm-release.mjs', 'docker/rest-of-startup.sh',
   'GM_INSTALL.md', 'SETUP.md', 'readme.md', 'AGENTS.md', 'CLAUDE.md',
-  'AGENTGUI_STATUS.md', 'AGENTGUI_FINAL_STATUS.md',
 ];
 const secretPatterns = [
   /gh[pousr]_[A-Za-z0-9]{20,}/,

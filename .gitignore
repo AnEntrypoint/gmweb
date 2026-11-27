@@ -37,3 +37,12 @@ config.bat
 node_modules
 .playwriter/
 runs/
+
+# generated gate reports: kept locally for the validators, not tracked
+docs/RELEASE_READINESS.json
+docs/RELEASE_READINESS.md
+docs/WORKSPACE_RELEASE.json
+docs/WORKSPACE_RELEASE.md
+docs/ROLLOUT_REPORT.json
+docs/ROLLOUT_REPORT.md
+docs/SIMULATED_STARTUP_OUTPUT.txt
