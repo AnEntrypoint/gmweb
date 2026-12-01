@@ -6,69 +6,77 @@ on:
       - main
   workflow_dispatch:
 
-jobs:
-  build-gmweb:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-          password: ${{ secrets.DOCKER_HUB_TOKEN }}
-      
-      - name: Build and push gmweb image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            almagest/gmweb:latest
-            almagest/gmweb:${{ github.sha }}
-          build-args: |
-            BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      
-      - name: Trigger Coolify deployment
-        if: success()
-        run: |
-          echo "Docker image pushed to Docker Hub successfully"
-          echo "Image: almagest/gmweb:latest"
+permissions:
+  contents: read
+  packages: write
 
-  build-gmweb-headless:
-    runs-on: ubuntu-latest
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - name: gmweb
+            file: Dockerfile
+          - name: gmweb-headless
+            file: Dockerfile.headless
+        arch:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            suffix: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            suffix: arm64
+    runs-on: ${{ matrix.arch.runner }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-          password: ${{ secrets.DOCKER_HUB_TOKEN }}
-      
-      - name: Build and push gmweb-headless image
-        uses: docker/build-push-action@v5
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
-          file: ./Dockerfile.headless
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            almagest/gmweb-headless:latest
-            almagest/gmweb-headless:${{ github.sha }}
-          build-args: |
-            BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          file: ${{ matrix.image.file }}
+          platforms: ${{ matrix.arch.platform }}
+          outputs: type=image,name=ghcr.io/anentrypoint/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.arch.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}-${{ matrix.arch.suffix }}
+      - run: echo "${{ steps.build.outputs.digest }}" > digest-${{ matrix.image.name }}-${{ matrix.arch.suffix }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: digest-${{ matrix.image.name }}-${{ matrix.arch.suffix }}
+          path: digest-${{ matrix.image.name }}-${{ matrix.arch.suffix }}
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        image: [gmweb, gmweb-headless]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: digest-${{ matrix.image }}-*
+          merge-multiple: true
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          repo=ghcr.io/anentrypoint/${{ matrix.image }}
+          docker buildx imagetools create \
+            -t "$repo:latest" -t "$repo:${{ github.sha }}" \
+            "$repo@$(cat digest-${{ matrix.image }}-amd64)" \
+            "$repo@$(cat digest-${{ matrix.image }}-arm64)"

@@ -68,7 +68,7 @@ Environment variables:
 
 The active AgentGUI service loads the latest `main` from GitHub with `npx -y github:AnEntrypoint/agentgui#main`, not from npm. AUTO GM INSTALL uses the native [`AnEntrypoint/gm`](https://github.com/AnEntrypoint/gm) release installer with sha256/size verification; see [`GM_INSTALL.md`](GM_INSTALL.md) for the exact commands, health/retry behavior, and live rollout.
 
-Deploy steps: create a Coolify resource from this repo's `docker-compose.yaml` (or from the published image `almagest/gmweb:latest`), set `PASSWORD`, and deploy. Images for `linux/amd64` and `linux/arm64` are built by `.github/workflows/docker-build-push.yml`.
+Deploy steps: create a Coolify resource from this repo's `docker-compose.yaml` (or from the published image `ghcr.io/anentrypoint/gmweb:latest`), set `PASSWORD`, and deploy. Images for `linux/amd64` and `linux/arm64` are built by `.github/workflows/docker-build-push.yml`.
 
 Headless variant: `docker-compose.headless.yaml` builds `Dockerfile.headless` (Ubuntu 24.04, no desktop, `GMWEB_HEADLESS=1`) for the terminal, files and agent services only.
 

@@ -157,7 +157,7 @@
   <text class="sub" x="610" y="166">volumes: gmweb-config → /config</text>
   <text class="sub" x="610" y="184">        gmweb-local → /usr/local</text>
   <text class="sub" x="610" y="214">shm_size 1gb · restart unless-stopped</text>
-  <text class="sub" x="610" y="250">image: almagest/gmweb (amd64, arm64)</text>
+  <text class="sub" x="610" y="250">image: ghcr.io/anentrypoint/gmweb (amd64, arm64)</text>
 
   <line class="line" x1="190" y1="165" x2="300" y2="165"/>
   <line class="line" x1="480" y1="165" x2="590" y2="165"/>
@@ -170,7 +170,7 @@
 
 <h3>Steps</h3>
 <ol>
-  <li>In Coolify, create a resource from the repo's <code>docker-compose.yaml</code>, or from the published image <code>almagest/gmweb:latest</code>.</li>
+  <li>In Coolify, create a resource from the repo's <code>docker-compose.yaml</code>, or from the published image <code>ghcr.io/anentrypoint/gmweb:latest</code>.</li>
   <li>Set <code>PASSWORD</code>. Leave the default and every route is open to anyone who knows <code>password</code>.</li>
   <li>Make sure Traefik's file provider defines the <code>gmweb-h1@file</code> transport. The compose labels reference it.</li>
   <li>Deploy. The container port is 80; Coolify maps the domain to it through the labels.</li>

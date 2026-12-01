@@ -10,7 +10,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.headless
-    image: almagest/gmweb-headless:latest
+    image: ghcr.io/anentrypoint/gmweb-headless:latest
     environment:
       - PUID=1000
       - PGID=1000
